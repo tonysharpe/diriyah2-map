@@ -3058,7 +3058,7 @@ body > #journeyControls.journey-controls {
 .contractor-filter-heading button {
   border:1px solid var(--border-color, #d5d9dd);
   border-radius:6px;
-  background:#f1f2f3;
+  background:#e6edf2;
   color:#50555b;
   font-size:12px;
   font-weight:600;
@@ -3644,7 +3644,7 @@ body {
     padding: 6px 10px;
     border: 1px solid #e1e3e5;
     border-radius: 999px;
-    background: #f1f2f3;
+    background: #e6edf2;
     color: #747A80;
     font-family: var(--font-main);
     font-size: 12px;
@@ -3844,3 +3844,1256 @@ body {
 }
 
 
+
+
+/* LIVE GUIDANCE · Manoeuvre symbol and distance */
+.journey-guidance {
+  align-items: center;
+  gap: 14px;
+}
+
+.journey-direction-arrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 58px;
+  width: 58px;
+  height: 58px;
+  border-radius: 12px;
+  background: #e8f0fe;
+  color: #1558b0;
+  font-size: 42px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.journey-guidance__details {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.journey-guidance__distance {
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+
+/* Ensure the manoeuvre symbol and label remain visible on all layouts. */
+.journey-guidance .journey-direction-arrow {
+  display: inline-flex !important;
+}
+#journeyDirectionText {
+  display: block !important;
+}
+
+
+/* Route simulation controls */
+.journey-controls .demo-routing-button {
+  background: #E8F0FE;
+  color: #174EA6;
+  border: 1px solid #AECBFA;
+}
+.journey-controls .demo-routing-button:hover:not(:disabled) {
+  background: #D2E3FC;
+}
+
+
+/* The manoeuvre HUD was intentionally suppressed by older desktop/mobile
+   overrides. Restore it whenever the guidance script unhides the element. */
+body > #journeyControls.journey-controls #journeyGuidance:not([hidden]) {
+  display: flex !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+}
+#journeyControls #journeyGuidance .journey-direction-arrow {
+  display: inline-flex !important;
+  visibility: visible !important;
+}
+#journeyControls #journeyGuidance #journeyDirectionText {
+  display: block !important;
+  visibility: visible !important;
+}
+#journeyControls #journeyGuidance .journey-guidance__details,
+#journeyControls #journeyGuidance .journey-guidance__distance {
+  display: block !important;
+  visibility: visible !important;
+}
+
+
+/* Independent navigation HUD: separate from journey start/stop controls. */
+body > #journeyGuidance.navigation-guidance-display {
+  position: fixed !important;
+  z-index: 1600 !important;
+  top: max(14px, env(safe-area-inset-top)) !important;
+  left: 50% !important;
+  right: auto !important;
+  bottom: auto !important;
+  transform: translateX(-50%) !important;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 22px;
+  box-sizing: border-box;
+  width: min(680px, calc(100vw - 40px));
+  min-height: 112px;
+  margin: 0 !important;
+  padding: 18px 28px;
+  border: 1px solid rgba(50, 60, 70, 0.18);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.84);
+  color: #202124;
+  box-shadow: 0 5px 22px rgba(20, 30, 40, 0.18);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  text-align: center;
+  pointer-events: none;
+}
+body > #journeyGuidance.navigation-guidance-display[hidden] {
+  display: none !important;
+}
+#journeyGuidance.navigation-guidance-display .journey-direction-arrow {
+  flex: 0 0 76px;
+  width: 76px;
+  height: 76px;
+  border-radius: 14px;
+  font-size: 58px;
+}
+#journeyGuidance.navigation-guidance-display .journey-guidance__details {
+  align-items: center;
+  gap: 5px;
+}
+#journeyGuidance.navigation-guidance-display #journeyDirectionText {
+  display: block !important;
+  font-size: clamp(20px, 2.3vw, 30px);
+  font-weight: 750;
+  line-height: 1.15;
+}
+#journeyGuidance.navigation-guidance-display .journey-roundabout-graphic {
+  display: block;
+  flex: 0 1 160px;
+  width: min(160px, 24vw);
+  height: 118px;
+  overflow: visible;
+}
+#journeyGuidance.navigation-guidance-display .journey-roundabout-graphic[hidden] {
+  display: none !important;
+}
+.journey-roundabout-entry-path,
+.journey-roundabout-exit-path {
+  fill: none;
+  stroke: #18a058;
+  stroke-width: 6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.journey-roundabout-path {
+  fill: none;
+  stroke: #0878d1;
+  stroke-width: 6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.journey-roundabout-entry {
+  fill: #18a058;
+  stroke: #fff;
+  stroke-width: 2;
+}
+.journey-roundabout-exit {
+  fill: #0878d1;
+  stroke: #fff;
+  stroke-width: 2;
+}
+#journeyGuidance.navigation-guidance-display .journey-guidance__diagnostics {
+  display: block;
+  grid-column: 1 / -1;
+  margin-top: 4px;
+  font-size: 11px;
+  line-height: 1.25;
+  font-weight: 500;
+  opacity: 0.82;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+#journeyGuidance.navigation-guidance-display .journey-guidance__distance {
+  font-size: clamp(16px, 1.7vw, 21px);
+  font-weight: 700;
+}
+@media (max-width: 760px) {
+  body > #journeyGuidance.navigation-guidance-display {
+    top: max(8px, env(safe-area-inset-top)) !important;
+    width: calc(100vw - 20px);
+    height: 20vh;
+    min-height: 112px;
+    max-height: 20vh;
+    gap: 14px;
+    padding: 10px 14px;
+    border-radius: 13px;
+  }
+  #journeyGuidance.navigation-guidance-display .journey-direction-arrow {
+    flex-basis: min(22vw, 76px);
+    width: min(22vw, 76px);
+    height: min(22vw, 76px);
+    font-size: clamp(42px, 11vw, 58px);
+  }
+  #journeyGuidance.navigation-guidance-display .journey-roundabout-graphic {
+    flex-basis: min(30vw, 140px);
+    width: min(30vw, 140px);
+    height: 88px;
+  }
+  #journeyGuidance.navigation-guidance-display #journeyDirectionText {
+    font-size: clamp(18px, 5vw, 24px);
+  }
+  #journeyGuidance.navigation-guidance-display .journey-guidance__distance {
+    font-size: clamp(15px, 4vw, 19px);
+  }
+}
+
+/* Main navigation roundabout: full neutral network, selected route in blue. */
+#journeyGuidance.navigation-guidance-display .journey-roundabout-graphic {
+  display: block !important;
+  flex: 0 0 190px;
+  width: 190px;
+  height: 126px;
+  overflow: visible;
+}
+.journey-roundabout-base-ring,
+.journey-roundabout-arms {
+  fill: none;
+  stroke: #8b9299;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: .8;
+}
+.journey-roundabout-selected {
+  fill: none;
+  stroke: #0878d1;
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.journey-roundabout-center {
+  fill: rgba(255,255,255,.82);
+  stroke: #aeb4ba;
+  stroke-width: 1.5;
+}
+@media (max-width:760px) {
+  #journeyGuidance.navigation-guidance-display .journey-roundabout-graphic {
+    flex: 0 0 min(36vw,180px);
+    width: min(36vw,180px);
+    height: 20vh;
+    max-height: 118px;
+  }
+}
+/* Corrected maneuver visual slot: the roundabout network occupies the arrow position. */
+#journeyGuidance .journey-maneuver-visual {
+  position: relative !important;
+  display: block !important;
+  flex: 0 0 190px !important;
+  width: 190px !important;
+  height: 126px !important;
+}
+#journeyGuidance .journey-maneuver-visual #journeyDirectionArrow[hidden] {
+  display: none !important;
+}
+#journeyGuidance .journey-maneuver-visual #journeyRoundaboutGraphic {
+  position: absolute !important;
+  inset: 0 !important;
+  display: block !important;
+  width: 190px !important;
+  height: 126px !important;
+  max-width: none !important;
+}
+#journeyGuidance .journey-maneuver-visual #journeyRoundaboutGraphic[hidden] {
+  display: none !important;
+}
+#journeyGuidance .journey-maneuver-visual #journeyDirectionArrow:not([hidden]) {
+  display: inline-flex !important;
+}
+@media (max-width:760px) {
+  #journeyGuidance .journey-maneuver-visual {
+    flex-basis: min(36vw,180px) !important;
+    width: min(36vw,180px) !important;
+    height: 20vh !important;
+    max-height: 118px !important;
+  }
+  #journeyGuidance .journey-maneuver-visual #journeyRoundaboutGraphic {
+    width: 100% !important;
+    height: 100% !important;
+  }
+}
+/* Final visibility safeguards for the independent navigation HUD. */
+#journeyGuidance:not([hidden]) {
+  display: flex !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+}
+#journeyGuidance .journey-maneuver-visual {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex: 0 0 190px !important;
+  width: 190px !important;
+  min-width: 0 !important;
+  height: 126px !important;
+}
+#journeyGuidance .journey-maneuver-visual #journeyDirectionArrow:not([hidden]) {
+  display: inline-flex !important;
+  visibility: visible !important;
+}
+#journeyGuidance .journey-maneuver-visual #journeyDirectionArrow[hidden],
+#journeyGuidance .journey-maneuver-visual #journeyRoundaboutGraphic[hidden] {
+  display: none !important;
+}
+#journeyGuidance .journey-maneuver-visual #journeyRoundaboutGraphic:not([hidden]) {
+  display: block !important;
+  visibility: visible !important;
+}
+#journeyGuidance .journey-guidance__details,
+#journeyGuidance #journeyDirectionText,
+#journeyGuidance #journeyDirectionDistance,
+#journeyGuidance #journeyGuidanceDiagnostics {
+  visibility: visible !important;
+}
+@media (max-width:760px) {
+  #journeyGuidance .journey-maneuver-visual {
+    flex-basis: min(36vw,180px) !important;
+    width: min(36vw,180px) !important;
+    height: 17vh !important;
+    max-height: 118px !important;
+  }
+}
+
+/* Allow selecting and copying diagnostic text, including on touch screens. */
+#navigationDiagnosticsReport,
+#navigationDiagnosticsReport * {
+  -webkit-user-select: text !important;
+  user-select: text !important;
+}
+#navigationDiagnosticsText {
+  cursor: text;
+  -webkit-touch-callout: default;
+  touch-action: pan-y;
+}
+
+/* Navigation HUD: permanently separate road-turn and roundabout display slots. */
+#journeyGuidance.navigation-guidance-display {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: stretch !important;
+  justify-content: center !important;
+  gap: 14px !important;
+  width: min(760px, calc(100vw - 32px)) !important;
+  padding: 12px 16px !important;
+}
+#journeyGuidance .journey-turn-slot {
+  display: flex !important;
+  flex: 1 1 0 !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  min-width: 0 !important;
+  min-height: 112px !important;
+  box-sizing: border-box !important;
+  padding: 8px 10px !important;
+  border: 2px solid rgba(55,65,75,.58) !important;
+  border-radius: 12px !important;
+  background: rgba(255,255,255,.48) !important;
+  gap: 5px !important;
+}
+#journeyGuidance .journey-turn-slot__heading {
+  display: block !important;
+  align-self: stretch !important;
+  text-align: center !important;
+  color: #4b5560 !important;
+  font-size: 11px !important;
+  font-weight: 800 !important;
+  letter-spacing: .06em !important;
+  text-transform: uppercase !important;
+}
+#journeyGuidance .journey-turn-slot__content {
+  display: flex !important;
+  flex: 1 1 auto !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 12px !important;
+  min-width: 0 !important;
+}
+#journeyGuidance #journeyArrowSlot .journey-direction-arrow {
+  display: inline-flex !important;
+  flex: 0 0 66px !important;
+  width: 66px !important;
+  height: 66px !important;
+}
+#journeyGuidance #journeyArrowSlot .journey-guidance__details {
+  display: flex !important;
+  align-items: flex-start !important;
+  min-width: 0 !important;
+  text-align: left !important;
+}
+#journeyGuidance #journeyArrowSlot #journeyDirectionText {
+  font-size: clamp(15px, 1.8vw, 22px) !important;
+  text-align: left !important;
+}
+#journeyGuidance #journeyRoundaboutSlot {
+  position: relative !important;
+}
+#journeyGuidance #journeyRoundaboutSlot .journey-roundabout-graphic {
+  display: block !important;
+  flex: 0 1 190px !important;
+  width: min(190px, 100%) !important;
+  height: 112px !important;
+}
+#journeyGuidance #journeyRoundaboutSlot .journey-roundabout-graphic[hidden] {
+  display: none !important;
+}
+#journeyGuidance .journey-turn-slot__status {
+  display: block !important;
+  max-width: 100%;
+  color: #59616a;
+  font-size: 13px;
+  font-weight: 650;
+  text-align: center;
+}
+#journeyGuidance .journey-turn-slot__status[hidden] {
+  display: none !important;
+}
+@media(max-width:760px) {
+  #journeyGuidance.navigation-guidance-display {
+    width: calc(100vw - 16px) !important;
+    height: 20vh !important;
+    min-height: 130px !important;
+    max-height: 20vh !important;
+    gap: 7px !important;
+    padding: 7px !important;
+  }
+  #journeyGuidance .journey-turn-slot {
+    min-height: 0 !important;
+    padding: 5px !important;
+    border-width: 1.5px !important;
+    border-radius: 9px !important;
+  }
+  #journeyGuidance .journey-turn-slot__heading {
+    font-size: 9px !important;
+  }
+  #journeyGuidance #journeyArrowSlot .journey-turn-slot__content {
+    flex-direction: column !important;
+    gap: 3px !important;
+  }
+  #journeyGuidance #journeyArrowSlot .journey-direction-arrow {
+    flex-basis: min(12vw,50px) !important;
+    width: min(12vw,50px) !important;
+    height: min(12vw,50px) !important;
+    font-size: clamp(30px,8vw,42px) !important;
+  }
+  #journeyGuidance #journeyArrowSlot .journey-guidance__details {
+    align-items: center !important;
+    text-align: center !important;
+  }
+  #journeyGuidance #journeyArrowSlot #journeyDirectionText {
+    font-size: clamp(11px,3vw,15px) !important;
+    text-align: center !important;
+  }
+  #journeyGuidance #journeyArrowSlot .journey-guidance__distance {
+    font-size: 11px !important;
+  }
+  #journeyGuidance #journeyRoundaboutSlot .journey-roundabout-graphic {
+    width: 100% !important;
+    height: 12vh !important;
+    max-height: 94px !important;
+  }
+  #journeyGuidance .journey-turn-slot__status {
+    font-size: 10px !important;
+  }
+}
+
+
+/* Final navigation HUD layout: two aligned, independently bordered manoeuvre slots. */
+body > #journeyGuidance.navigation-guidance-display:not([hidden]) {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
+  align-items: stretch !important;
+  justify-content: stretch !important;
+  gap: 12px !important;
+  width: min(760px, calc(100vw - 32px)) !important;
+  min-height: 0 !important;
+  padding: 12px !important;
+}
+#journeyGuidance .journey-turn-slot {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  min-width: 0 !important;
+  min-height: 104px !important;
+  padding: 8px !important;
+  border: 2px solid rgba(55,65,75,.58) !important;
+  border-radius: 10px !important;
+  background: rgba(255,255,255,.52) !important;
+  overflow: hidden;
+}
+#journeyGuidance .journey-turn-slot__heading {
+  display: block !important;
+  font-size: 11px !important;
+  font-weight: 800 !important;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+#journeyGuidance #journeyArrowSlot .journey-turn-slot__content {
+  display: flex !important;
+  flex: 1 1 auto;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 10px;
+}
+#journeyGuidance #journeyArrowSlot .journey-direction-arrow {
+  display: inline-flex !important;
+  flex: 0 0 62px !important;
+  width: 62px !important;
+  height: 62px !important;
+}
+#journeyGuidance #journeyArrowSlot .journey-guidance__details {
+  display: flex !important;
+  min-width: 0;
+  flex-direction: column;
+  align-items: flex-start !important;
+}
+#journeyGuidance #journeyRoundaboutSlot .journey-roundabout-graphic:not([hidden]) {
+  display: block !important;
+  flex: 0 1 180px !important;
+  width: min(180px, 100%) !important;
+  height: 112px !important;
+  max-width: 100% !important;
+  overflow: visible !important;
+}
+#journeyGuidance #journeyRoundaboutSlot .journey-roundabout-graphic[hidden] {
+  display: none !important;
+}
+#journeyGuidance .journey-roundabout-base-ring,
+#journeyGuidance .journey-roundabout-arms {
+  fill: none !important;
+  stroke: #89929b !important;
+  stroke-width: 3.2 !important;
+  stroke-linecap: round !important;
+  stroke-linejoin: round !important;
+}
+#journeyGuidance .journey-roundabout-selected {
+  fill: none !important;
+  stroke: #0878d1 !important;
+  stroke-width: 5.5 !important;
+  stroke-linecap: round !important;
+  stroke-linejoin: round !important;
+}
+#journeyGuidance .journey-roundabout-center {
+  fill: rgba(255,255,255,.85) !important;
+  stroke: #89929b !important;
+}
+@media (max-width:760px) {
+  body > #journeyGuidance.navigation-guidance-display:not([hidden]) {
+    width: calc(100vw - 16px) !important;
+    height: 20vh !important;
+    min-height: 112px !important;
+    max-height: 20vh !important;
+    gap: 6px !important;
+    padding: 6px !important;
+  }
+  #journeyGuidance .journey-turn-slot {
+    min-height: 0 !important;
+    padding: 4px !important;
+    border-width: 1.5px !important;
+  }
+  #journeyGuidance .journey-turn-slot__heading { font-size: 9px !important; }
+  #journeyGuidance #journeyArrowSlot .journey-turn-slot__content {
+    flex-direction: column !important;
+    gap: 2px !important;
+  }
+  #journeyGuidance #journeyArrowSlot .journey-direction-arrow {
+    flex-basis: min(12vw,46px) !important;
+    width: min(12vw,46px) !important;
+    height: min(12vw,46px) !important;
+    font-size: clamp(28px,7vw,38px) !important;
+  }
+  #journeyGuidance #journeyArrowSlot .journey-guidance__details {
+    align-items: center !important;
+    text-align: center !important;
+  }
+  #journeyGuidance #journeyArrowSlot #journeyDirectionText {
+    font-size: clamp(10px,2.8vw,14px) !important;
+    text-align: center !important;
+  }
+  #journeyGuidance #journeyArrowSlot .journey-guidance__distance { font-size: 10px !important; }
+  #journeyGuidance #journeyRoundaboutSlot .journey-roundabout-graphic:not([hidden]) {
+    width: 100% !important;
+    height: 12vh !important;
+    max-height: 88px !important;
+  }
+}
+
+
+/* The roundabout slot must show its own graphic whenever roundabout guidance is active. */
+#journeyGuidance #journeyRoundaboutSlot #journeyRoundaboutGraphic:not([hidden]) {
+  display: block !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+  width: min(190px, 100%) !important;
+  height: 112px !important;
+  flex: 0 1 190px !important;
+}
+#journeyGuidance #journeyRoundaboutSlot #journeyRoundaboutGraphic[hidden] {
+  display: none !important;
+}
+#journeyGuidance #journeyRoundaboutSlot .journey-roundabout-base-ring,
+#journeyGuidance #journeyRoundaboutSlot .journey-roundabout-arms {
+  fill: none !important;
+  stroke: #8b9299 !important;
+  stroke-width: 3.2 !important;
+  stroke-linecap: round !important;
+  stroke-linejoin: round !important;
+}
+#journeyGuidance #journeyRoundaboutSlot .journey-roundabout-selected {
+  fill: none !important;
+  stroke: #0878d1 !important;
+  stroke-width: 5.5 !important;
+  stroke-linecap: round !important;
+  stroke-linejoin: round !important;
+}
+@media(max-width:760px) {
+  #journeyGuidance #journeyRoundaboutSlot #journeyRoundaboutGraphic:not([hidden]) {
+    width: 100% !important;
+    height: min(12vh, 88px) !important;
+    max-height: 88px !important;
+  }
+}
+
+
+/* Ensure the dedicated roundabout slot and SVG are rendered when active. */
+#journeyRoundaboutSlot { display:flex !important; flex-direction:column !important; align-items:center !important; justify-content:center !important; min-width:0 !important; }
+#journeyRoundaboutSlot #journeyRoundaboutGraphic:not([hidden]) {
+  display:block !important;
+  visibility:visible !important;
+  opacity:1 !important;
+  width:100% !important;
+  max-width:190px !important;
+  height:112px !important;
+  min-height:96px !important;
+  overflow:visible !important;
+}
+#journeyRoundaboutSlot #journeyRoundaboutBaseRing,
+#journeyRoundaboutSlot #journeyRoundaboutArms {
+  fill:none !important; stroke:#89929b !important; stroke-width:3.2 !important;
+  stroke-linecap:round !important; stroke-linejoin:round !important;
+}
+#journeyRoundaboutSlot .journey-roundabout-selected {
+  fill:none !important; stroke:#0878d1 !important; stroke-width:5.5 !important;
+  stroke-linecap:round !important; stroke-linejoin:round !important;
+}
+
+
+/* Two independent navigation displays: road turn and next roundabout. */
+body > #journeyGuidance.navigation-turn-display,
+body > #journeyRoundaboutGuidance.navigation-roundabout-display {
+  position: fixed !important;
+  z-index: 1600 !important;
+  top: max(14px, env(safe-area-inset-top)) !important;
+  bottom: auto !important;
+  transform: none !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  box-sizing: border-box !important;
+  width: min(360px, calc(50vw - 24px)) !important;
+  min-height: 118px !important;
+  margin: 0 !important;
+  padding: 10px !important;
+  border: 1px solid rgba(50,60,70,.2) !important;
+  border-radius: 14px !important;
+  background: rgba(255,255,255,.86) !important;
+  color: #202124 !important;
+  box-shadow: 0 5px 22px rgba(20,30,40,.18) !important;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  pointer-events: none !important;
+}
+body > #journeyGuidance.navigation-turn-display { left: max(12px, calc(50% - 372px)) !important; right: auto !important; }
+body > #journeyRoundaboutGuidance.navigation-roundabout-display { right: max(12px, calc(50% - 372px)) !important; left: auto !important; }
+body > #journeyGuidance.navigation-turn-display[hidden],
+body > #journeyRoundaboutGuidance.navigation-roundabout-display[hidden] { display:none !important; }
+#journeyGuidance .journey-turn-slot,
+#journeyRoundaboutGuidance .journey-turn-slot {
+  display:flex !important; flex-direction:column !important; align-items:center !important;
+  justify-content:center !important; width:100% !important; min-width:0 !important;
+  min-height:96px !important; padding:8px !important; border:2px solid rgba(55,65,75,.5) !important;
+  border-radius:10px !important; background:rgba(255,255,255,.4) !important; box-sizing:border-box !important;
+}
+#journeyGuidance .journey-turn-slot__heading,
+#journeyRoundaboutGuidance .journey-turn-slot__heading {
+  display:block !important; font-size:11px !important; font-weight:800 !important;
+  letter-spacing:.06em; text-transform:uppercase; text-align:center;
+}
+#journeyGuidance .journey-turn-slot__content { display:flex !important; align-items:center !important; justify-content:center !important; gap:10px; }
+#journeyGuidance .journey-direction-arrow { display:inline-flex !important; flex:0 0 64px !important; width:64px !important; height:64px !important; }
+#journeyGuidance .journey-guidance__details { display:flex !important; flex-direction:column; align-items:flex-start !important; min-width:0; }
+#journeyGuidance #journeyDirectionText { display:block !important; font-size:clamp(16px,2vw,23px) !important; font-weight:750; }
+#journeyGuidance .journey-guidance__distance { font-size:16px !important; font-weight:700; }
+#journeyRoundaboutGuidance #journeyRoundaboutGraphic:not([hidden]) {
+  display:block !important; visibility:visible !important; opacity:1 !important;
+  width:100% !important; max-width:190px !important; height:112px !important; min-height:96px !important;
+}
+#journeyRoundaboutGuidance #journeyRoundaboutGraphic[hidden] { display:none !important; }
+#journeyRoundaboutGuidance .journey-roundabout-base-ring,
+#journeyRoundaboutGuidance .journey-roundabout-arms { fill:none !important; stroke:#89929b !important; stroke-width:3.2 !important; stroke-linecap:round !important; stroke-linejoin:round !important; }
+#journeyRoundaboutGuidance .journey-roundabout-selected { fill:none !important; stroke:#0878d1 !important; stroke-width:5.5 !important; stroke-linecap:round !important; stroke-linejoin:round !important; }
+@media(max-width:760px) {
+  body > #journeyGuidance.navigation-turn-display,
+  body > #journeyRoundaboutGuidance.navigation-roundabout-display {
+    top:max(8px,env(safe-area-inset-top)) !important;
+    width:calc(50vw - 12px) !important; min-height:112px !important; max-height:20vh !important;
+    height:20vh !important; padding:5px !important; border-radius:10px !important;
+  }
+  body > #journeyGuidance.navigation-turn-display { left:6px !important; }
+  body > #journeyRoundaboutGuidance.navigation-roundabout-display { right:6px !important; }
+  #journeyGuidance .journey-turn-slot,
+  #journeyRoundaboutGuidance .journey-turn-slot { min-height:0 !important; padding:4px !important; }
+  #journeyGuidance .journey-turn-slot__content { flex-direction:column !important; gap:2px !important; }
+  #journeyGuidance .journey-direction-arrow { flex-basis:44px !important; width:44px !important; height:44px !important; font-size:34px !important; }
+  #journeyGuidance #journeyDirectionText { font-size:clamp(10px,2.8vw,14px) !important; text-align:center !important; }
+  #journeyGuidance .journey-guidance__details { align-items:center !important; text-align:center !important; }
+  #journeyRoundaboutGuidance #journeyRoundaboutGraphic:not([hidden]) { height:12vh !important; min-height:72px !important; max-height:88px !important; }
+}
+
+
+/* Dedicated roundabout panel: render SVG independently of the road-turn panel. */
+#journeyRoundaboutGuidance:not([hidden]) {
+  display:flex !important;
+  visibility:visible !important;
+  opacity:1 !important;
+}
+#journeyRoundaboutGuidance #journeyRoundaboutSlot {
+  display:flex !important;
+  flex:1 1 auto !important;
+  width:100% !important;
+  min-width:0 !important;
+  min-height:0 !important;
+  flex-direction:column !important;
+  align-items:center !important;
+  justify-content:center !important;
+}
+#journeyRoundaboutGuidance #journeyRoundaboutGraphic:not([hidden]) {
+  display:block !important;
+  visibility:visible !important;
+  opacity:1 !important;
+  width:100% !important;
+  height:100px !important;
+  min-height:90px !important;
+  max-width:100% !important;
+  overflow:visible !important;
+}
+#journeyRoundaboutGuidance #journeyRoundaboutRenderedGeometry {
+  display:inline !important;
+  visibility:visible !important;
+}
+#journeyRoundaboutGuidance #journeyRoundaboutRenderedGeometry polyline {
+  display:inline !important;
+  fill:none !important;
+}
+
+
+/* Compact independent roundabout geometry window, fixed to the lower-left. */
+body > #journeyRoundaboutGuidance.navigation-roundabout-display {
+  position:fixed !important;
+  left:50% !important;
+  top:max(8px,env(safe-area-inset-top)) !important;
+  bottom:auto !important;
+  right:auto !important;
+  transform:none !important;
+  width:100px !important;
+  height:100px !important;
+  min-width:100px !important;
+  min-height:100px !important;
+  max-width:100px !important;
+  max-height:100px !important;
+  padding:0 !important;
+  margin:0 !important;
+  display:flex !important;
+  align-items:center !important;
+  justify-content:center !important;
+  z-index:1800 !important;
+  box-sizing:border-box !important;
+  border:1px solid rgba(40,50,60,.5) !important;
+  border-radius:8px !important;
+  background:rgba(255,255,255,.88) !important;
+  box-shadow:0 2px 10px rgba(0,0,0,.25) !important;
+  backdrop-filter:blur(5px);
+  -webkit-backdrop-filter:blur(5px);
+  pointer-events:none !important;
+}
+body > #journeyRoundaboutGuidance.navigation-roundabout-display[hidden] { display:none !important; }
+#journeyRoundaboutGuidance #journeyRoundaboutSlot {
+  display:flex !important;
+  width:100px !important;
+  height:100px !important;
+  min-width:100px !important;
+  min-height:100px !important;
+  max-width:100px !important;
+  max-height:100px !important;
+  padding:0 !important;
+  margin:0 !important;
+  border:0 !important;
+  background:transparent !important;
+  align-items:center !important;
+  justify-content:center !important;
+  overflow:hidden !important;
+}
+#journeyRoundaboutGuidance .journey-turn-slot__heading,
+#journeyRoundaboutGuidance .journey-turn-slot__status { display:none !important; }
+#journeyRoundaboutGuidance #journeyRoundaboutGraphic:not([hidden]) {
+  display:block !important;
+  visibility:visible !important;
+  opacity:1 !important;
+  width:100px !important;
+  height:100px !important;
+  min-width:100px !important;
+  min-height:100px !important;
+  max-width:100px !important;
+  max-height:100px !important;
+  overflow:hidden !important;
+}
+@media(max-width:760px) {
+  body > #journeyRoundaboutGuidance.navigation-roundabout-display {
+    width:100px !important; height:100px !important;
+    min-width:100px !important; min-height:100px !important;
+    left:50% !important;
+    top:max(6px,env(safe-area-inset-top)) !important;
+    bottom:auto !important;
+    top:auto !important; right:auto !important;
+  }
+}
+
+
+
+/* Unified navigation HUD: centred at the top of the screen. */
+/* Unified navigation HUD: 100x100 manoeuvre image beside live instruction. */
+body > #journeyGuidance.navigation-guidance-display:not([hidden]) {
+  position:fixed !important;
+  left:max(8px,env(safe-area-inset-left)) !important;
+  bottom:max(8px,env(safe-area-inset-bottom)) !important;
+  top:auto !important;
+  right:auto !important;
+  transform:translateX(-50%) !important;
+  display:flex !important;
+  flex-direction:row !important;
+  align-items:center !important;
+  justify-content:flex-start !important;
+  gap:12px !important;
+  width:auto !important;
+  min-width:0 !important;
+  max-width:min(440px,calc(100vw - 16px)) !important;
+  height:100px !important;
+  min-height:100px !important;
+  max-height:100px !important;
+  margin:0 !important;
+  padding:6px 14px 6px 6px !important;
+  box-sizing:border-box !important;
+  border:1px solid rgba(40,50,60,.5) !important;
+  border-radius:10px !important;
+  background:rgba(255,255,255,.92) !important;
+  box-shadow:0 2px 10px rgba(0,0,0,.25) !important;
+  z-index:1800 !important;
+  pointer-events:none !important;
+}
+body > #journeyGuidance.navigation-guidance-display[hidden] { display:none !important; }
+#journeyGuidance #journeyArrowSlot {
+  display:flex !important;
+  flex:0 0 100px !important;
+  width:100px !important;
+  height:100px !important;
+  min-width:100px !important;
+  min-height:100px !important;
+  max-width:100px !important;
+  max-height:100px !important;
+  margin:0 !important;
+  padding:0 !important;
+  border:0 !important;
+  border-radius:0 !important;
+  background:transparent !important;
+  align-items:center !important;
+  justify-content:center !important;
+  overflow:hidden !important;
+}
+#journeyGuidance #journeyDirectionArrow {
+  display:inline-flex !important;
+  flex:0 0 100px !important;
+  width:100px !important;
+  height:100px !important;
+  align-items:center !important;
+  justify-content:center !important;
+  font-size:76px !important;
+  line-height:1 !important;
+  font-weight:800 !important;
+}
+#journeyGuidance #journeyRoundaboutGraphic:not([hidden]) {
+  display:block !important;
+  flex:0 0 100px !important;
+  width:100px !important;
+  height:100px !important;
+  min-width:100px !important;
+  min-height:100px !important;
+  max-width:100px !important;
+  max-height:100px !important;
+  visibility:visible !important;
+  opacity:1 !important;
+  overflow:hidden !important;
+}
+#journeyGuidance #journeyRoundaboutGraphic[hidden],
+#journeyGuidance #journeyDirectionArrow[hidden] { display:none !important; }
+#journeyGuidance > .journey-guidance__details {
+  display:flex !important;
+  flex:1 1 auto !important;
+  min-width:0 !important;
+  flex-direction:column !important;
+  align-items:flex-start !important;
+  justify-content:center !important;
+  gap:5px !important;
+  text-align:left !important;
+}
+#journeyGuidance #journeyDirectionText {
+  display:block !important;
+  font-size:clamp(16px,2vw,23px) !important;
+  font-weight:750 !important;
+  line-height:1.15 !important;
+  text-align:left !important;
+}
+#journeyGuidance #journeyDirectionDistance {
+  display:block !important;
+  font-size:18px !important;
+  font-weight:750 !important;
+  line-height:1.1 !important;
+  font-variant-numeric:tabular-nums !important;
+}
+@media(max-width:760px) {
+  body > #journeyGuidance.navigation-guidance-display:not([hidden]) {
+    left:max(6px,env(safe-area-inset-left)) !important;
+    bottom:max(6px,env(safe-area-inset-bottom)) !important;
+    width:min(310px,calc(100vw - 12px)) !important;
+    max-width:calc(100vw - 12px) !important;
+    height:100px !important;
+    min-height:100px !important;
+    max-height:100px !important;
+    gap:7px !important;
+    padding:3px 8px 3px 3px !important;
+  }
+  #journeyGuidance #journeyArrowSlot,
+  #journeyGuidance #journeyDirectionArrow,
+  #journeyGuidance #journeyRoundaboutGraphic:not([hidden]) {
+    flex-basis:100px !important;
+    width:100px !important;
+    height:100px !important;
+    min-width:100px !important;
+    min-height:100px !important;
+  }
+  #journeyGuidance #journeyDirectionArrow { font-size:70px !important; }
+  #journeyGuidance #journeyDirectionText { font-size:clamp(14px,4vw,19px) !important; }
+  #journeyGuidance #journeyDirectionDistance { font-size:15px !important; }
+}
+
+
+/* Final position override: centred at the top on desktop and mobile.
+   This intentionally follows legacy bottom-left HUD rules. */
+body > #journeyGuidance.navigation-guidance-display:not([hidden]),
+#journeyGuidance.navigation-guidance-display:not([hidden]) {
+  position:fixed !important;
+  top:max(10px,env(safe-area-inset-top)) !important;
+  left:50% !important;
+  right:auto !important;
+  bottom:auto !important;
+  margin-left:0 !important;
+  margin-right:0 !important;
+  transform:translateX(-50%) !important;
+}
+@media (max-width:760px) {
+  body > #journeyGuidance.navigation-guidance-display:not([hidden]),
+  #journeyGuidance.navigation-guidance-display:not([hidden]) {
+    top:max(8px,env(safe-area-inset-top)) !important;
+    left:50% !important;
+    right:auto !important;
+    bottom:auto !important;
+    transform:translateX(-50%) !important;
+  }
+}
+
+
+/* Final single-image slot: arrow and roundabout occupy the exact same 100px
+   square. Hidden state always wins, preventing stacked/duplicate visuals. */
+#journeyGuidance #journeyArrowSlot {
+  position:relative !important;
+  display:block !important;
+  flex:0 0 100px !important;
+  width:100px !important;
+  min-width:100px !important;
+  max-width:100px !important;
+  height:100px !important;
+  min-height:100px !important;
+  max-height:100px !important;
+  overflow:hidden !important;
+}
+#journeyGuidance #journeyDirectionArrow:not([hidden]),
+#journeyGuidance #journeyRoundaboutGraphic:not([hidden]) {
+  position:absolute !important;
+  inset:0 !important;
+  display:flex !important;
+  width:100px !important;
+  min-width:100px !important;
+  max-width:100px !important;
+  height:100px !important;
+  min-height:100px !important;
+  max-height:100px !important;
+  margin:0 !important;
+}
+#journeyGuidance #journeyRoundaboutGraphic:not([hidden]) {
+  display:block !important;
+}
+#journeyGuidance #journeyDirectionArrow[hidden],
+#journeyGuidance #journeyRoundaboutGraphic[hidden] {
+  display:none !important;
+  visibility:hidden !important;
+}
+
+
+/* Fixed-size unified navigation HUD: identical footprint for every instruction. */
+body > #journeyGuidance.navigation-guidance-display:not([hidden]),
+#journeyGuidance.navigation-guidance-display:not([hidden]) {
+  box-sizing:border-box !important;
+  width:300px !important;
+  min-width:300px !important;
+  max-width:300px !important;
+  height:100px !important;
+  min-height:100px !important;
+  max-height:100px !important;
+  flex:0 0 300px !important;
+  gap:8px !important;
+  padding:0 8px 0 0 !important;
+  overflow:hidden !important;
+}
+#journeyGuidance #journeyArrowSlot {
+  flex:0 0 100px !important;
+  width:100px !important;
+  min-width:100px !important;
+  max-width:100px !important;
+  height:100px !important;
+  min-height:100px !important;
+  max-height:100px !important;
+}
+#journeyGuidance > .journey-guidance__details {
+  flex:1 1 0 !important;
+  width:0 !important;
+  min-width:0 !important;
+  height:100% !important;
+  overflow:hidden !important;
+}
+@media(max-width:760px) {
+  body > #journeyGuidance.navigation-guidance-display:not([hidden]),
+  #journeyGuidance.navigation-guidance-display:not([hidden]) {
+    width:300px !important;
+    min-width:300px !important;
+    max-width:300px !important;
+    height:100px !important;
+    min-height:100px !important;
+    max-height:100px !important;
+    flex:0 0 300px !important;
+    gap:8px !important;
+    padding:0 8px 0 0 !important;
+  }
+}
+
+/* Match the junction image frame to the main navigation HUD border. */
+#journeyGuidance .journey-roundabout-graphic:not([hidden]) {
+  box-sizing: border-box !important;
+  border: 1px solid rgba(50,60,70,.2) !important;
+  border-radius: 10px !important;
+}
+
+
+/* Mobile navigation HUD: 150 px image beside a 250 px text column. */
+body > #journeyGuidance.navigation-guidance-display:not([hidden]) {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: stretch !important;
+  justify-content: flex-start !important;
+  gap: 0 !important;
+  box-sizing: border-box !important;
+  width: min(400px, calc(100vw - 16px)) !important;
+  min-width: 0 !important;
+  max-width: 400px !important;
+  height: 150px !important;
+  min-height: 150px !important;
+  max-height: 150px !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  border: 3px solid #59616a !important;
+  border-radius: 12px !important;
+}
+#journeyGuidance #journeyArrowSlot {
+  display: flex !important;
+  flex: 0 0 150px !important;
+  width: 150px !important;
+  min-width: 150px !important;
+  max-width: 150px !important;
+  height: 150px !important;
+  min-height: 150px !important;
+  max-height: 150px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border: 0 !important;
+  border-right: 3px solid #59616a !important;
+  border-radius: 0 !important;
+  background: #fff !important;
+  overflow: hidden !important;
+}
+#journeyGuidance #journeyRoundaboutGraphic:not([hidden]) {
+  display: block !important;
+  flex: 0 0 150px !important;
+  width: 150px !important;
+  min-width: 150px !important;
+  max-width: 150px !important;
+  height: 150px !important;
+  min-height: 150px !important;
+  max-height: 150px !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  overflow: hidden !important;
+}
+#journeyGuidance > .journey-guidance__details {
+  display: grid !important;
+  flex: 1 1 250px !important;
+  grid-template-rows: minmax(0, 1fr) minmax(0, 1fr) !important;
+  align-items: stretch !important;
+  justify-content: stretch !important;
+  width: 250px !important;
+  min-width: 0 !important;
+  height: 150px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  gap: 0 !important;
+  overflow: hidden !important;
+  color: #202124 !important;
+  text-align: center !important;
+}
+#journeyGuidance #journeyDirectionText {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  padding: 4px !important;
+  color: #202124 !important;
+  font-size: 32px !important;
+  font-weight: 800 !important;
+  line-height: 1.05 !important;
+  text-align: center !important;
+  overflow-wrap: anywhere !important;
+}
+#journeyGuidance #journeyDirectionDistance {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  padding: 4px !important;
+  color: #202124 !important;
+  font-size: 32px !important;
+  font-weight: 800 !important;
+  line-height: 1.05 !important;
+  font-variant-numeric: tabular-nums !important;
+  text-align: center !important;
+}
+@media (max-width: 416px) {
+  body > #journeyGuidance.navigation-guidance-display:not([hidden]) {
+    width: calc(100vw - 16px) !important;
+  }
+  #journeyGuidance #journeyArrowSlot,
+  #journeyGuidance #journeyRoundaboutGraphic:not([hidden]) {
+    flex-basis: 150px !important;
+    width: 150px !important;
+    min-width: 150px !important;
+    max-width: 150px !important;
+  }
+  #journeyGuidance > .journey-guidance__details {
+    flex-basis: 0 !important;
+    width: auto !important;
+  }
+  #journeyGuidance #journeyDirectionText,
+  #journeyGuidance #journeyDirectionDistance {
+    font-size: clamp(20px, 7.5vw, 32px) !important;
+  }
+}
+
+
+/* Explicitly centre both text rows on both axes within their 75px cells. */
+body > #journeyGuidance.navigation-guidance-display:not([hidden]) > .journey-guidance__details {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  justify-content: stretch !important;
+  height: 144px !important;
+  min-height: 144px !important;
+  max-height: 144px !important;
+}
+body > #journeyGuidance.navigation-guidance-display:not([hidden]) #journeyDirectionText,
+body > #journeyGuidance.navigation-guidance-display:not([hidden]) #journeyDirectionDistance {
+  display: flex !important;
+  flex: 1 1 50% !important;
+  align-self: stretch !important;
+  box-sizing: border-box !important;
+  width: 100% !important;
+  height: 72px !important;
+  min-height: 72px !important;
+  max-height: 72px !important;
+  margin: 0 !important;
+  padding: 4px !important;
+  align-items: center !important;
+  justify-content: center !important;
+  text-align: center !important;
+}
+
+
+/* Light neutral canvas for the junction diagram and the HUD text column. */
+#journeyGuidance #journeyRoundaboutGraphic:not([hidden]) {
+  background-color: #e6edf2 !important;
+}
+#journeyGuidance > .journey-guidance__details {
+  background-color: #e6edf2 !important;
+}
+#journeyGuidance #journeyArrowSlot {
+  background-color: #e6edf2 !important;
+}
+
+
+/* UK Highway Code-style speed limit sign, positioned in the map's bottom-left corner. */
+.leaflet-control.laar-speed-limit-sign {
+  width: 100px;
+  height: 100px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 10px solid #d71920;
+  border-radius: 50%;
+  background: #fff;
+  color: #111;
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 48px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -1px;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 35%);
+  user-select: none;
+  pointer-events: none;
+}
+
+.leaflet-control.laar-speed-limit-sign[hidden] {
+  display: none !important;
+}

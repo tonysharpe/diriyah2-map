@@ -10,7 +10,7 @@
 
   <meta
     name="description"
-    content="LAAR destination search and vehicle-specific site routing."
+    content="Destination search and vehicle-specific site routing."
   >
 
   <meta
@@ -30,7 +30,7 @@
 
   <link
     rel="stylesheet"
-    href="style.css?v=map-and-routes-loading-2"
+    href="style.css?v=roundabout-svg-direct-render-3"
   >
 <!-- LIBRARIES -->
 
@@ -49,8 +49,9 @@
 
   <!-- Shared classic-script namespace: preserve this dependency order.
        main.js checks required globals before starting the application. -->
-  <script defer src="script/app.js?v=mobile-zoom-20-1"></script>
-  <script defer src="script/location.js?v=cleanup-20261116-1"></script>
+  <script defer src="script/app.js?v=roundabout-mini-window-2"></script>
+  <script defer src="script/hud.js?v=navigation-hud-extract-1"></script>
+  <script defer src="script/location.js?v=map-startup-restore-1"></script>
   <script defer src="script/routeDisplay.js?v=cleanup-20261116-1"></script>
   <script defer src="script/map.js?v=main-refactor-20261115"></script>
   <script defer src="script/routing.js?v=main-refactor-20261115"></script>
@@ -209,11 +210,27 @@
   </aside>
 
 
+  <!-- Unified navigation HUD: one manoeuvre image and its description. -->
+  <div id="journeyGuidance" class="journey-guidance navigation-guidance-display navigation-turn-display" hidden aria-live="polite">
+    <section id="journeyArrowSlot" class="journey-turn-slot journey-turn-slot--arrow" aria-label="Next junction image">
+      <svg id="journeyRoundaboutGraphic" class="journey-roundabout-graphic" viewBox="0 0 100 100" role="img" aria-label="Junction Roads-layer geometry with selected route highlighted" hidden>
+        <path id="journeyRoundaboutBaseRing" class="journey-roundabout-base-ring" d=""/>
+        <path id="journeyRoundaboutArms" class="journey-roundabout-arms" d=""/>
+        <path id="journeyRoundaboutEntryPath" class="journey-roundabout-selected" d=""/>
+        <path id="journeyRoundaboutPath" class="journey-roundabout-selected" d=""/>
+        <path id="journeyRoundaboutExitPath" class="journey-roundabout-selected" d=""/>
+      </svg>
+    </section>
+    <section class="journey-guidance__details" aria-label="Next junction details">
+      <span id="journeyDirectionText">Continue straight</span>
+      <span id="journeyDirectionDistance" class="journey-guidance__distance"></span>
+    </section>
+  </div>
   <!-- MAP -->
 
   <main
     id="map"
-    aria-label="Interactive LAAR navigation map"
+    aria-label="Interactive destination navigation map"
   ></main>
 
   <!-- Live route action buttons are in the navigation panel header. -->
@@ -222,15 +239,14 @@
     <div class="journey-actions">
       <button id="startLiveRoute" type="button" class="primary-button">Start</button>
       <button id="stopLiveRoute" type="button" class="stop-routing-button" hidden>Stop</button>
-    </div>
-    <div id="journeyGuidance" class="journey-guidance" hidden aria-live="polite">
-      <span id="journeyDirectionArrow" class="journey-direction-arrow" aria-hidden="true">↑</span>
-      <span id="journeyDirectionText">Waiting for heading…</span>
+      <button id="startDemoJourney" type="button" class="demo-routing-button">Start Demo</button>
+      <button id="pauseDemoJourney" type="button" class="demo-routing-button" hidden>Pause</button>
+      <button id="stopDemoJourney" type="button" class="stop-routing-button" hidden>Stop Demo</button>
     </div>
   </div>
 
   <script defer src="script/ui.js?v=bottom-sheet-swipe-direction-1"></script>
-  <script defer src="script/main.js?v=remove-status-panels-1"></script>
+  <script defer src="script/main.js?v=separate-navigation-displays-1"></script>
 
 </body>
 </html>
