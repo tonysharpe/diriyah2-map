@@ -1,0 +1,5374 @@
+/* =====================================================================
+   STYLESHEET STRUCTURE
+
+   SHARED FOUNDATION
+   - Theme variables, reset, global typography and shared layout.
+
+   MAP
+   - Map canvas, Leaflet controls, gate markers, labels and popups.
+   - Live location, routes, journey overlays and map-specific behaviour.
+
+   MENU
+   - Sidebar, navigation header, destination picker, filters, vehicle
+     selection, buttons, status and responsive menu behaviour.
+
+   KEY
+   - Map legend, gate and route symbols, road swatches, road names
+     and legend controls.
+
+   Cascade note:
+   The sections below remain in their original rule order. Some later
+   blocks contain deliberate cross-component and responsive overrides.
+   Their category labels identify their primary purpose; they are not
+   permission to move the rules independently.
+   ===================================================================== */
+
+/* =========================================================
+   LAAR NAVIGATION — COMPLETE STYLESHEET
+
+   Gate barrier symbols are drawn entirely with CSS.
+   ========================================================= */
+
+
+/* ---------------------------------------------------------------------
+   SHARED · Theme variables and typography
+   --------------------------------------------------------------------- */
+
+:root {
+  /* Page and component surfaces */
+  --page-background: #E8EAED;
+  --panel-background: #FFFFFF;
+  --sand: #F5F2EB;
+  --paper: #FFFFFF;
+
+  /* Typography */
+  --text-primary: #50555B;
+  --text-secondary: #747A80;
+  --text-muted: #92979D;
+  --ink: #302C28;
+  --muted: #625E56;
+  --font-main:
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    Roboto,
+    Helvetica,
+    Arial,
+    sans-serif;
+
+  /* Borders and outlines */
+  --border-color: #DADCE0;
+  --border-strong: #C7C9CC;
+  --line: #E5E1D8;
+  --earth-outline: #827E76;
+
+  /* Interface accents */
+  --navy: #202124;
+  --teal: #1A73E8;
+  --teal-dark: #1558B0;
+  --teal-soft: #E8F0FE;
+  /* Layout, shape and elevation */
+  --panel-width: 370px;
+  --radius-small: 7px;
+  --radius-medium: 10px;
+  --radius-large: 13px;
+  --shadow-small: 0 1px 4px rgba(60, 64, 67, 0.22);
+  --shadow-medium: 0 4px 12px rgba(60, 64, 67, 0.28);
+
+  /* Map roads and route */
+  --map-major-road: #92A9C6;
+  --map-major-road-outline: #7189A8;
+  --map-public-road: #FFFFFF;
+  --map-haul-road: #F28C28;
+  --map-unknown-road: #DADCE0;
+  --map-road-outline: #C5C9CE;
+  --map-road-width: 4;
+  --map-route: #4285F4;
+  --map-route-width: 7.5;
+  --map-origin-connector: #AAB9CC;
+
+  /* Map area and location markers */
+  --map-area-outline: #1A73E8;
+  --map-area-fill: #8AB4F8;
+  --map-area-fill-opacity: 30%;
+  --map-location: #136DF5;
+  --map-location-outline: #FFFFFF;
+  /* Site overlay styles consumed by script/mapLayers.js */
+  --map-masterplan-fill: #DFAF7E;
+  --map-masterplan-fill-opacity: 0.00;
+  --map-masterplan-stroke: #232323;
+  --map-masterplan-stroke-opacity: 0.10;
+  --map-masterplan-stroke-width: 1;
+  --map-masterplan-dash-array: 1 3;
+  --map-masterplan-line-cap: round;
+
+  --map-communities-fill: #DFAF7E;
+  --map-communities-fill-opacity: 0.05;
+  --map-communities-stroke: #232323;
+  --map-communities-stroke-opacity: 0.25;
+  --map-communities-stroke-width: 1;
+  --map-communities-dash-array: 1 3;
+  --map-communities-line-cap: round;
+
+  --map-boundary-fill: #DFAF7E;
+  --map-boundary-fill-opacity: 0.25;
+  --map-boundary-stroke: #232323;
+  --map-boundary-stroke-opacity: 0.5;
+  --map-boundary-stroke-width: 0;
+  --map-boundary-dash-array: 1 4;
+  --map-boundary-line-cap: round;
+}
+
+
+/* ---------------------------------------------------------------------
+   SHARED · Reset and page foundations
+   --------------------------------------------------------------------- */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  display: grid;
+  grid-template-columns: var(--panel-width) minmax(0, 1fr);
+
+  overflow: hidden;
+
+  background: var(--page-background);
+  color: var(--text-primary);
+
+  font-family: var(--font-main);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+button,
+input,
+select {
+  -webkit-tap-highlight-color: transparent;
+}
+
+button {
+  cursor: pointer;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin-top: 0;
+}
+
+a {
+  color: var(--teal);
+}
+
+:focus-visible {
+  outline: 3px solid rgba(8, 127, 115, 0.4);
+  outline-offset: 3px;
+}
+
+
+/* ---------------------------------------------------------------------
+   MAP · Map container and page grid
+   --------------------------------------------------------------------- */
+
+body > aside {
+  position: relative;
+  z-index: 1000;
+
+  min-width: 0;
+  height: 100%;
+  padding: 24px 22px;
+
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+
+  background: var(--panel-background);
+
+  border-right: 1px solid var(--border-color);
+  box-shadow: 4px 0 18px rgba(21, 43, 66, 0.05);
+
+  scrollbar-width: thin;
+  scrollbar-color: #bdcdd9 transparent;
+}
+
+body > aside::-webkit-scrollbar {
+  width: 7px;
+}
+
+body > aside::-webkit-scrollbar-thumb {
+  background: #bdcdd9;
+  border: 2px solid #ffffff;
+  border-radius: 8px;
+}
+
+#map {
+  position: relative;
+
+  min-width: 0;
+  min-height: 0;
+
+  width: 100%;
+  height: 100%;
+}
+
+
+/* ---------------------------------------------------------------------
+   MENU · Site header
+   --------------------------------------------------------------------- */
+
+.site-header {
+  margin-bottom: 22px;
+  padding-bottom: 20px;
+
+  border-bottom: 1px solid var(--border-color);
+}
+
+
+.site-header h1 {
+  margin-bottom: 8px;
+
+  color: var(--navy);
+
+  font-size: 27px;
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.7px;
+}
+
+.site-header > p {
+  margin-bottom: 14px;
+
+  color: var(--text-secondary);
+
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+
+/* ---------------------------------------------------------------------
+   MENU · Sidebar sections and form fields
+   --------------------------------------------------------------------- */
+
+.control-section {
+  margin-bottom: 22px;
+}
+
+.control-section h2 {
+  margin-bottom: 12px;
+
+  color: var(--navy);
+
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1.4;
+}
+
+body > aside label {
+  display: block;
+  margin-bottom: 6px;
+
+  color: var(--text-secondary);
+
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+body > aside input,
+body > aside select {
+  display: block;
+
+  width: 100%;
+  min-height: 42px;
+
+  margin-bottom: 12px;
+  padding: 10px 11px;
+
+  background: #ffffff;
+  color: var(--text-primary);
+
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-small);
+
+  transition:
+    border-color 150ms ease,
+    box-shadow 150ms ease,
+    background-color 150ms ease;
+}
+
+body > aside select {
+  padding-right: 28px;
+}
+
+body > aside input::placeholder {
+  color: #8191a0;
+  opacity: 1;
+}
+
+body > aside input:focus,
+body > aside select:focus {
+  border-color: var(--teal);
+  box-shadow: 0 0 0 3px rgba(8, 127, 115, 0.1);
+  outline: none;
+}
+
+body > aside input:focus-visible,
+body > aside select:focus-visible {
+  outline: 2px solid rgba(8, 127, 115, 0.4);
+  outline-offset: 2px;
+}
+
+body > aside input:disabled,
+body > aside select:disabled {
+  background: #f1f4f7;
+  color: var(--text-muted);
+  border-color: var(--border-color);
+}
+
+#start {
+  margin-bottom: 14px;
+}
+
+.field-help {
+  margin: -4px 0 12px;
+
+  color: var(--text-muted);
+
+  font-size: 11px;
+  line-height: 1.5;
+
+  overflow-wrap: anywhere;
+}
+
+
+/* ---------------------------------------------------------------------
+   MENU · Buttons and shared controls
+   --------------------------------------------------------------------- */
+
+body > aside button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  min-height: 40px;
+  padding: 9px 12px;
+
+  background: #ffffff;
+  color: var(--navy);
+
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-small);
+
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.35;
+  text-align: center;
+
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease,
+    box-shadow 150ms ease;
+}
+
+body > aside button:hover:not(:disabled) {
+  background: #f1f6fa;
+  border-color: #8fa8bc;
+}
+
+body > aside button:active:not(:disabled) {
+  background: #e8f0f6;
+}
+
+body > aside button:disabled {
+  background: #f1f4f7;
+  color: #8b9aa7;
+
+  border-color: var(--border-color);
+  box-shadow: none;
+}
+
+.button-row {
+  display: flex;
+  gap: 8px;
+
+  width: 100%;
+  margin-bottom: 12px;
+}
+
+.button-row > button {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+body > aside .primary-button {
+  width: 100%;
+  min-height: 46px;
+
+  margin-bottom: 20px;
+  padding: 12px 14px;
+
+  background: var(--teal);
+  color: #ffffff;
+
+  border-color: var(--teal);
+
+  font-size: 13px;
+  box-shadow: 0 3px 10px rgba(8, 127, 115, 0.15);
+}
+
+body > aside .primary-button:hover:not(:disabled) {
+  background: var(--teal-dark);
+  border-color: var(--teal-dark);
+}
+
+body > aside .primary-button:active:not(:disabled) {
+  background: #05554e;
+  border-color: #05554e;
+}
+
+
+/* ---------------------------------------------------------------------
+   MENU · Location status and notes
+   --------------------------------------------------------------------- */
+
+.location-status,
+.setup-status {
+  padding: 10px 12px;
+
+  background: #f3f6f9;
+  color: var(--text-secondary);
+
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-small);
+
+  font-size: 12px;
+  line-height: 1.6;
+
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.location-status {
+  margin-bottom: 0;
+}
+
+.setup-status {
+  margin: 14px 0;
+}
+
+.note {
+  margin-bottom: 12px;
+
+  color: var(--text-muted);
+
+  font-size: 11px;
+  line-height: 1.65;
+}
+
+
+/* ---------------------------------------------------------------------
+   MAP · Leaflet controls and map presentation
+   --------------------------------------------------------------------- */
+
+.leaflet-container {
+  font-family: var(--font-main);
+}
+
+/* Map-click mode uses a crosshair across the map's interactive surface. */
+#map.map-click-selectable,
+#map.map-click-selectable .leaflet-pane canvas,
+#map.map-click-selectable .leaflet-pane path.leaflet-interactive {
+  cursor: crosshair;
+}
+
+/* Fixed stacking order for application-created Leaflet panes. */
+#map .leaflet-roadCasing-pane { z-index: 290; }
+#map .leaflet-siteReferenceRoads-pane { z-index: 300; }
+#map .leaflet-route-pane { z-index: 450; }
+#map .leaflet-destinationSelection-pane { z-index: 480; }
+#map .leaflet-selectedLaar-pane { z-index: 500; }
+#map .leaflet-gateMarker-pane { z-index: 670; }
+#map .leaflet-liveLocation-pane { z-index: 700; }
+
+
+.leaflet-bar {
+  border: 1px solid rgba(21, 43, 66, 0.15) !important;
+  border-radius: var(--radius-small) !important;
+
+  box-shadow: var(--shadow-small) !important;
+  overflow: hidden;
+}
+
+.leaflet-bar a {
+  background: #ffffff;
+  color: var(--navy);
+}
+
+.leaflet-bar a:hover {
+  background: #f1f6fa;
+}
+
+.leaflet-control-layers {
+  max-width: min(260px, calc(100vw - 28px));
+
+  background: #ffffff;
+
+  border: 1px solid var(--border-color) !important;
+  border-radius: var(--radius-small);
+
+  box-shadow: var(--shadow-small);
+}
+
+.leaflet-control-layers-expanded {
+  padding: 10px 12px;
+}
+
+.leaflet-control-layers label {
+  margin-bottom: 4px;
+
+  color: var(--text-primary);
+
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.leaflet-control-layers-selector {
+  accent-color: var(--teal);
+}
+
+.leaflet-control-scale-line {
+  background: rgba(255, 255, 255, 0.88);
+  color: var(--navy);
+
+  border-color: var(--navy);
+  font-size: 10px;
+}
+
+.leaflet-control-attribution {
+  max-width: 100%;
+
+  background: rgba(255, 255, 255, 0.9) !important;
+  color: var(--text-secondary);
+
+  font-size: 10px;
+}
+
+.leaflet-control-attribution a {
+  color: var(--teal-dark);
+}
+
+
+/* ---------------------------------------------------------------------
+   MAP / KEY · Gate marker icons and placement
+   --------------------------------------------------------------------- */
+
+.laar-gate-icon {
+  background: transparent !important;
+  border: none !important;
+  overflow: visible !important;
+}
+
+/* Inherit the map cursor instead of using Leaflet's default pointer cursor. */
+.leaflet-marker-icon.laar-gate-icon {
+  cursor: inherit !important;
+}
+
+/*
+ * Do not set a transform on .laar-gate-icon:
+ * Leaflet controls its map positioning.
+ */
+
+/* White circular gate markers with a compact orange security guard. */
+.laar-gate-marker {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  background: #FFFFFF !important;
+  color: #F28C28;
+  border: 1px solid #D5E1E9;
+  border-radius: 50% !important;
+  overflow: hidden;
+  box-shadow: 0 2px 7px rgba(21, 43, 66, 0.12);
+  transition: box-shadow 150ms ease, border-color 150ms ease;
+}
+.laar-gate-marker::after { content: none !important; }
+.security-guard-symbol {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+.security-guard-symbol__head,
+.security-guard-symbol__cap,
+.security-guard-symbol__body { fill: #F28C28; }
+.security-guard-symbol__badge { fill: #FFFFFF; }
+.laar-gate-icon:hover .laar-gate-marker {
+  background: #FFFFFF !important;
+  border-color: #D5E1E9 !important;
+  box-shadow: 0 2px 7px rgba(21, 43, 66, 0.12);
+}
+.laar-gate-marker.is-selected,
+.laar-gate-icon:hover .laar-gate-marker.is-selected {
+  background: #FFFFFF !important;
+  color: #F28C28 !important;
+  border-color: #D5E1E9 !important;
+  outline: none !important;
+  box-shadow: 0 2px 7px rgba(21, 43, 66, 0.12);
+}
+.laar-gate-icon:focus-visible .laar-gate-marker {
+  outline: 2px solid #F28C28 !important;
+  outline-offset: 2px;
+}
+
+/* Permanent gate names sit directly beneath the matching icon. */
+.leaflet-tooltip.laar-gate-label {
+  margin-top: 0;
+  padding: 5px 9px;
+  background: rgba(255, 255, 255, 0.97) !important;
+  color: var(--navy) !important;
+  border: 1px solid #D5E1E9 !important;
+  border-radius: 6px !important;
+  box-shadow: 0 2px 7px rgba(21, 43, 66, 0.12) !important;
+  font-family: var(--font-main);
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.3;
+  white-space: nowrap !important;
+}
+.leaflet-tooltip-bottom.laar-gate-label::before {
+  border-bottom-color: #D5E1E9 !important;
+}
+
+/* The map key uses the same white circular guard symbol, never a dark disc. */
+.map-legend .legend-gate,
+.map-legend .legend-gate--selected {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 28px;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  background: #FFFFFF !important;
+  border: 1px solid #D5E1E9 !important;
+  border-radius: 50% !important;
+  outline: none !important;
+  box-shadow: 0 2px 7px rgba(21, 43, 66, 0.12);
+  overflow: hidden;
+}
+.map-legend .legend-gate .security-guard-symbol {
+  width: 100%;
+  height: 100%;
+}
+.map-legend .legend-gate--selected {
+  border-color: #D5E1E9 !important;
+  box-shadow: 0 2px 7px rgba(21, 43, 66, 0.12);
+}
+
+/* ---------------------------------------------------------------------
+   MAP · Gate marker labels and positioning
+   --------------------------------------------------------------------- */
+
+
+/* Ground line. */
+
+
+/* Left-hand mechanism cabinet. */
+
+
+/* Blue status indicator on the cabinet. */
+
+
+/* Cabinet access-panel detail. */
+
+
+/* Horizontal boom arm with red reflective bands. */
+
+
+/* Right-hand receiving stand. */
+
+
+/* Support cap directly beneath the arm. */
+
+
+.leaflet-tooltip.laar-gate-label {
+  width: max-content !important;
+  min-width: max-content;
+  max-width: none !important;
+
+  padding: 5px 9px;
+
+  background: rgba(255, 255, 255, 0.97);
+  color: var(--navy);
+
+  border: 1px solid #d5e1e9;
+  border-radius: 6px;
+
+  box-shadow: 0 2px 7px rgba(21, 43, 66, 0.12);
+
+  font-family: var(--font-main);
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.3;
+
+  white-space: nowrap !important;
+  word-break: normal !important;
+  overflow-wrap: normal !important;
+
+  writing-mode: horizontal-tb !important;
+  text-orientation: mixed !important;
+}
+
+.leaflet-tooltip-top.laar-gate-label::before {
+  border-top-color: #d5e1e9;
+}
+
+.leaflet-tooltip-bottom.laar-gate-label::before {
+  border-bottom-color: #d5e1e9;
+}
+
+.leaflet-tooltip-left.laar-gate-label::before {
+  border-left-color: #d5e1e9;
+}
+
+.leaflet-tooltip-right.laar-gate-label::before {
+  border-right-color: #d5e1e9;
+}
+
+
+/* Gate marker icons and placement; marker labels are styled separately. */
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* ---------------------------------------------------------------------
+   KEY · Legend layout and road swatches
+   --------------------------------------------------------------------- */
+
+.map-legend {
+  min-width: 190px;
+  max-width: 240px;
+
+  padding: 12px 14px;
+
+  background: rgba(255, 255, 255, 0.97);
+  color: var(--text-primary);
+
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-medium);
+
+  box-shadow: var(--shadow-small);
+}
+
+.map-legend__title {
+  margin-bottom: 10px;
+
+  color: var(--navy);
+
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.4;
+}
+
+.map-legend__row {
+  display: flex;
+  align-items: center;
+
+  gap: 10px;
+
+  min-height: 28px;
+  margin-bottom: 7px;
+
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.map-legend__row:last-child {
+  margin-bottom: 0;
+}
+
+.map-legend__row > span:last-child {
+  min-width: 0;
+}
+
+/* CSS barrier inside the legend. */
+.legend-gate {
+  position: relative;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  flex: 0 0 26px;
+
+  width: 26px;
+  height: 26px;
+
+  background-color: var(--navy);
+  background-image: none !important;
+
+  border-radius: 7px;
+
+  overflow: hidden;
+}
+
+.legend-gate .vehicle-barrier {
+  transform: scale(0.72);
+  transform-origin: center;
+}
+
+.legend-gate--selected {
+  background-color: var(--teal);
+
+  outline: 2px solid rgba(8, 127, 115, 0.35);
+  outline-offset: 2px;
+}
+
+.legend-location {
+  display: block;
+  flex: 0 0 16px;
+
+  width: 16px;
+  height: 16px;
+
+  margin-left: 5px;
+  margin-right: 5px;
+
+  background: var(--map-location);
+
+  border: 3px solid var(--map-location-outline);
+  border-radius: 50%;
+
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--map-location) 30%, transparent);
+}
+
+
+
+
+
+
+/* ---------------------------------------------------------------------
+   SHARED · Responsive layout and reduced motion
+   --------------------------------------------------------------------- */
+
+@media (max-width: 1100px) {
+  :root {
+    --panel-width: 330px;
+  }
+
+  body > aside {
+    padding: 20px 18px;
+  }
+
+  .site-header h1 {
+    font-size: 25px;
+  }
+}
+
+@media (max-width: 760px) {
+  html,
+  body {
+    height: auto;
+    min-height: 100%;
+  }
+
+  body {
+    display: flex;
+    flex-direction: column;
+
+    overflow: auto;
+  }
+
+  body > aside {
+    order: 1;
+
+    width: 100%;
+    height: auto;
+    padding: 20px;
+
+    overflow: visible;
+
+    border-right: none;
+    border-top: 1px solid var(--border-color);
+
+    box-shadow: none;
+  }
+
+  #map {
+    order: 0;
+    flex: 0 0 auto;
+
+    width: 100%;
+    height: 52vh;
+    height: 52dvh;
+
+    min-height: 320px;
+  }
+
+  .site-header {
+    margin-bottom: 18px;
+    padding-bottom: 16px;
+  }
+
+  .control-section {
+    margin-bottom: 18px;
+  }
+
+  .map-legend {
+    min-width: 165px;
+    max-width: 190px;
+
+    padding: 9px 10px;
+  }
+
+  .map-legend__title {
+    margin-bottom: 7px;
+    font-size: 11px;
+  }
+
+  .map-legend__row {
+    gap: 8px;
+
+    min-height: 25px;
+    margin-bottom: 5px;
+
+    font-size: 10px;
+  }
+
+  body > aside input,
+  body > aside select {
+    font-size: 16px;
+  }
+}
+
+@media (max-width: 420px) {
+  body > aside {
+    padding: 18px 15px;
+  }
+
+  #map {
+    min-height: 290px;
+  }
+
+  .site-header h1 {
+    font-size: 24px;
+  }
+
+  .button-row {
+    gap: 6px;
+  }
+
+  .button-row > button {
+    padding: 9px 7px;
+    font-size: 11px;
+  }
+
+
+
+
+
+  .map-legend {
+    min-width: 155px;
+    max-width: 175px;
+  }
+}
+
+
+/* ---------------------------------------------------------------------
+   MENU / MAP · Mobile panel and map overrides
+   --------------------------------------------------------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+
+/* =========================================================
+   MOBILE FIELD-USE LAYOUT
+   Map-first canvas with a touch-friendly bottom-sheet planner.
+   ========================================================= */
+
+.mobile-panel-toggle {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  html,
+  body {
+    width: 100%;
+    height: 100%;
+    min-height: 100%;
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+
+  body {
+    display: block;
+    position: relative;
+    min-height: 100vh;
+    min-height: 100dvh;
+  }
+
+  #map {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+  }
+
+  body > aside {
+    position: fixed;
+    z-index: 1200;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    max-height: 84vh;
+    max-height: 84dvh;
+    padding: 12px 16px calc(14px + env(safe-area-inset-bottom));
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    background: var(--panel-background, #fff);
+    border: 1px solid var(--border-color);
+    border-bottom: 0;
+    border-radius: 18px 18px 0 0;
+    box-shadow: 0 -8px 28px rgba(48, 44, 40, 0.16);
+    transform: translateY(0);
+    transition: transform 220ms ease;
+  }
+
+  body > aside.mobile-panel-collapsed {
+    transform: translateY(calc(100% - 76px - env(safe-area-inset-bottom)));
+  }
+
+  /* Only the header and Plan route button remain interactive while collapsed. */
+  body > aside.mobile-panel-collapsed {
+    overflow: hidden !important;
+    touch-action: none;
+  }
+
+  body > aside.mobile-panel-collapsed .mobile-panel-toggle {
+    touch-action: manipulation;
+  }
+
+  .site-header {
+    /* Reserve vertical touch gestures for expanding/collapsing the sheet. */
+    touch-action: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 52px;
+    margin: 0 0 10px;
+    padding: 0 0 10px;
+  }
+
+  .site-header h1 {
+    margin: 0;
+    font-size: 20px;
+    line-height: 1.2;
+  }
+
+  .mobile-panel-toggle {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    min-width: 116px;
+    min-height: 44px;
+    padding: 9px 13px;
+    background: var(--teal, #32665B);
+    color: #fff;
+    border: 1px solid var(--teal, #32665B);
+    border-radius: 11px;
+    font-size: 14px;
+    font-weight: 700;
+    touch-action: manipulation;
+  }
+
+  .mobile-panel-toggle:active {
+    transform: scale(0.98);
+  }
+
+  body > aside input,
+  body > aside select {
+    width: 100%;
+    min-height: 48px;
+    font-size: 16px;
+    touch-action: manipulation;
+  }
+
+  body > aside button {
+    min-height: 48px;
+    font-size: 14px;
+    touch-action: manipulation;
+  }
+
+  .control-section {
+    margin-bottom: 8px;
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+
+  .control-section h2 {
+    margin-bottom: 8px;
+    font-size: 14px;
+  }
+
+  .button-row {
+    display: flex;
+    gap: 8px;
+  }
+
+  .button-row > button {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 48px;
+    padding: 10px 8px;
+    font-size: 13px;
+  }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  .map-legend {
+    max-width: min(190px, calc(100vw - 32px));
+    min-width: 0;
+    padding: 8px 10px;
+  }
+
+  .map-legend__title {
+    font-size: 11px;
+  }
+
+  .map-legend__row {
+    min-height: 22px;
+    margin: 3px 0;
+    font-size: 10px;
+  }
+
+  .leaflet-top {
+    top: max(8px, env(safe-area-inset-top));
+  }
+
+  .leaflet-left {
+    left: max(8px, env(safe-area-inset-left));
+  }
+
+  .leaflet-right {
+    right: max(8px, env(safe-area-inset-right));
+  }
+
+  .leaflet-bottom {
+    bottom: max(8px, env(safe-area-inset-bottom));
+  }
+
+  .leaflet-bar a,
+  .leaflet-touch .leaflet-bar a {
+    width: 44px;
+    height: 44px;
+    line-height: 44px;
+    font-size: 22px;
+  }
+
+  .leaflet-control-scale {
+    margin-bottom: 10px;
+  }
+
+  .setup-status,
+  .location-status {
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (max-width: 380px) {
+  body > aside {
+    padding-right: 12px;
+    padding-left: 12px;
+  }
+
+  .mobile-panel-toggle {
+    min-width: 104px;
+    padding-right: 9px;
+    padding-left: 9px;
+  }
+
+  .site-header h1 {
+    font-size: 18px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) and (max-width: 760px) {
+  body > aside {
+    transition: none;
+  }
+}
+
+
+/* ---------------------------------------------------------------------
+   SHARED · Diriyah theme and component overrides
+   --------------------------------------------------------------------- */
+/* ================================================================
+   DIRIYAH THEME
+   Consolidated from diriyah-theme.css
+   ================================================================ */
+
+/*
+ * DIRIYAH-INSPIRED PRESENTATION
+ *
+ * Theme rules are embedded in this stylesheet.
+ * Keeps the existing application layout.
+ */
+
+
+/* BASE */
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+
+  color: var(--ink);
+  background: var(--sand);
+
+  font-family:
+    Arial,
+    Helvetica,
+    sans-serif;
+}
+
+aside {
+  background: var(--paper);
+  color: var(--ink);
+
+  border-right:
+    1px solid var(--line);
+
+  box-shadow:
+    3px 0 18px rgba(48, 43, 39, 0.09);
+}
+
+
+/* HEADER */
+
+.site-header {
+  padding-bottom: 16px;
+
+  background: var(--sand);
+  color: var(--ink);
+
+  border-bottom:
+    1px solid var(--line);
+}
+
+.site-header h1 {
+  margin-bottom: 8px;
+
+  color: var(--ink);
+
+  letter-spacing: -0.035em;
+}
+
+.site-header > p {
+  display: none;
+}
+
+
+/* SECTIONS */
+
+.control-section {
+  padding-top: 16px;
+  padding-bottom: 16px;
+
+  border-color: var(--line);
+}
+
+.control-section h2 {
+  margin-top: 0;
+  margin-bottom: 12px;
+
+  font-size: 14px;
+  font-weight: 700;
+
+  letter-spacing: 0;
+}
+
+h2,
+label {
+  color: var(--ink);
+}
+
+label {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* Avoid repeating the visible Vehicle section heading. */
+
+label[for="vehicleType"] {
+  position: absolute;
+
+  width: 1px;
+  height: 1px;
+
+  padding: 0;
+  margin: -1px;
+
+  overflow: hidden;
+
+  clip: rect(0, 0, 0, 0);
+  clip-path: inset(50%);
+
+  white-space: nowrap;
+
+  border: 0;
+}
+
+
+/* FORM CONTROLS */
+
+input,
+select {
+  background: var(--paper);
+  color: var(--ink);
+
+  border: 1px solid var(--border-strong, #D8D0C4);
+  border-radius: 8px;
+}
+
+select,
+input[type="search"],
+input[type="text"] {
+  min-height: 42px;
+
+  font-size: 14px;
+}
+
+input::placeholder {
+  color: #75695e;
+  opacity: 1;
+}
+
+
+/* BUTTONS */
+
+button {
+  min-height: 40px;
+
+  background: var(--sand);
+  color: var(--ink);
+
+  border: 1px solid var(--border-strong, #D8D0C4);
+  border-radius: 8px;
+
+  font-size: 13px;
+  font-weight: 600;
+}
+
+button:not(:disabled):hover {
+  background: #EEEAE2;
+
+  border-color:
+    var(--earth-outline);
+}
+
+button.primary-button {
+  background: var(--teal);
+  color: var(--paper);
+
+  border-color:
+    var(--teal);
+}
+
+
+/* DISABLED AND FOCUS */
+
+button:disabled,
+input:disabled,
+select:disabled {
+  opacity: 1;
+
+  background: #F0EDE6;
+  color: #827E76;
+
+  border-color: #E5E1D8;
+
+  cursor: not-allowed;
+}
+
+:where(
+  button,
+  input,
+  select,
+  summary,
+  a
+):focus-visible {
+  outline:
+    3px solid var(--map-public-road);
+
+  outline-offset: 3px;
+}
+
+
+/* ---------------------------------------------------------------------
+   MENU · Help text
+   --------------------------------------------------------------------- */
+/* HELP TEXT */
+
+.field-help,
+.note {
+  color: var(--muted);
+}
+
+.field-help {
+  margin-top: 8px;
+  margin-bottom: 0;
+
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* STATUS */
+
+.setup-status,
+.location-status {
+  background: var(--sand);
+  color: var(--ink);
+
+  border-color: var(--line);
+  border-radius: 8px;
+
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+#status {
+  white-space: pre-line;
+}
+
+
+/* COLLAPSIBLE GUIDANCE */
+
+.navigation-guidance {
+  margin-top: 16px;
+  padding-top: 12px;
+
+  border-top:
+    1px solid var(--line);
+}
+
+.navigation-guidance > summary {
+  color: var(--muted);
+
+  font-size: 12px;
+  font-weight: 600;
+
+  cursor: pointer;
+}
+
+.navigation-guidance > summary:hover {
+  color: var(--ink);
+}
+
+.navigation-guidance__body {
+  padding-top: 6px;
+}
+
+.navigation-guidance__body .note {
+  margin: 10px 0 0;
+
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+
+/* ---------------------------------------------------------------------
+   MAP · Leaflet, gate-label and popup theme overrides
+   --------------------------------------------------------------------- */
+/* MAP */
+
+
+.leaflet-container {
+  font-family:
+    Arial,
+    Helvetica,
+    sans-serif;
+}
+
+
+/* LEAFLET CONTROLS */
+
+.leaflet-bar {
+  border:
+    1px solid #bca389 !important;
+
+  box-shadow:
+    0 2px 10px rgba(48, 43, 39, 0.14);
+}
+
+.leaflet-bar a {
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.leaflet-bar a:hover {
+  background: var(--sand);
+}
+
+
+/* POPUPS */
+
+.leaflet-popup-content-wrapper,
+.leaflet-popup-tip {
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.leaflet-popup-content-wrapper {
+  border-radius: 10px;
+}
+
+.leaflet-tooltip {
+  background: var(--paper);
+  color: var(--ink);
+
+  border-color: var(--line);
+}
+
+
+/* GATE LABELS */
+
+.laar-gate-label {
+  background: var(--paper);
+  color: var(--ink);
+
+  border: 1px solid var(--border-strong, #D8D0C4);
+
+  font-weight: 700;
+
+  box-shadow:
+    0 1px 4px rgba(48, 43, 39, 0.18);
+}
+
+
+/* Gate marker theme overrides. */
+
+
+
+
+
+
+
+
+
+
+
+/* DARKER GATE BACKGROUNDS */
+
+.laar-gate-marker {
+  background: #C9B99F;
+
+  border-color: #FFFFFF;
+
+  box-shadow:
+    0 2px 6px rgba(48, 43, 39, 0.22);
+}
+
+.laar-gate-marker.is-selected {
+  background: #32665B;
+
+  border-color: #FFFFFF;
+
+  box-shadow:
+    0 0 0 4px rgba(24, 91, 97, 0.2),
+    0 2px 6px rgba(48, 43, 39, 0.22);
+}
+
+
+/* ---------------------------------------------------------------------
+   KEY · Legend theme and small-screen overrides
+   --------------------------------------------------------------------- */
+/* LEGEND */
+
+.map-legend {
+  min-width: 0;
+  width: 190px;
+  max-width: 210px;
+
+  padding: 8px 10px;
+
+  background: var(--paper);
+  color: var(--ink);
+
+  border: 1px solid var(--line);
+  border-radius: 10px;
+
+  box-shadow:
+    0 3px 14px rgba(48, 43, 39, 0.13);
+
+  line-height: 1.45;
+}
+
+.map-legend__title {
+  margin-bottom: 8px;
+
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.map-legend__row {
+  display: flex;
+  align-items: center;
+
+  gap: 9px;
+  margin: 6px 0;
+
+  font-size: 12px;
+}
+
+
+/* SMALL SCREENS */
+
+@media (max-width: 600px) {
+  .map-legend {
+    min-width: 150px;
+    max-width: 205px;
+
+    padding: 9px 11px;
+  }
+
+  .map-legend__row {
+    font-size: 11px;
+  }
+}
+
+
+/* ---------------------------------------------------------------------
+   SHARED · Application component theme overrides
+   --------------------------------------------------------------------- */
+/* MINIMALIST DIRIYAH SYSTEM
+   Keep the map quiet; reserve saturated colours for navigation meaning. */
+body > aside {
+  box-shadow: 2px 0 8px rgba(48, 44, 40, 0.035);
+}
+.site-header {
+  background: transparent;
+  border-bottom: 1px solid var(--line);
+}
+
+.control-section {
+  padding-top: 10px;
+  padding-bottom: 10px;
+  margin-bottom: 8px;
+}
+.control-section h2 {
+  margin-bottom: 9px;
+}
+
+
+button.primary-button {
+  background: var(--map-route);
+  border-color: var(--map-route);
+  box-shadow: none;
+}
+button.primary-button:not(:disabled):hover {
+  background: #2F6FD0;
+  border-color: #2F6FD0;
+}
+button:not(:disabled):hover {
+  background: #F0EDE6;
+  border-color: #C9C1B5;
+}
+.leaflet-control-layers,
+.leaflet-bar,
+.map-legend {
+  border-color: var(--line) !important;
+  box-shadow: 0 1px 5px rgba(48, 44, 40, 0.08) !important;
+}
+.map-legend {
+  min-width: 164px;
+  max-width: 220px;
+  padding: 10px 12px;
+  border-radius: 9px;
+}
+.map-legend__title {
+  margin-bottom: 6px;
+  font-size: 12px;
+}
+.map-legend__row {
+  gap: 8px;
+  margin: 5px 0;
+  font-size: 11px;
+}
+.laar-gate-marker {
+  border-radius: 11px;
+  box-shadow: 0 2px 6px rgba(48, 44, 40, 0.14);
+}
+.laar-gate-marker.is-selected {
+  background: var(--map-public-road);
+  outline: 2px solid rgba(50, 102, 91, 0.18);
+  outline-offset: 2px;
+  box-shadow: 0 2px 7px rgba(48, 44, 40, 0.14);
+}
+@media (max-width: 760px) {
+  body > aside {
+    padding: 16px 16px;
+  }
+  .site-header {
+    margin-bottom: 12px;
+    padding-bottom: 12px;
+  }
+  .control-section {
+    padding-top: 7px;
+    padding-bottom: 7px;
+    margin-bottom: 5px;
+  }
+
+}
+
+
+/* Keep form labels available to assistive technology without duplicating
+   nearby section headings or placeholders visually. */
+label[for="destinationSearch"] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+
+/* SELECTED LAAR EMPHASIS */
+.leaflet-pane .selected-laar-tooltip {
+  background: #FFF8E8;
+  color: #603B0B;
+  border: 2px solid #9A5B13;
+  border-radius: 7px;
+  box-shadow: 0 2px 9px rgba(64, 42, 12, 0.24);
+  font-size: 12px;
+  font-weight: 800;
+  padding: 5px 9px;
+}
+
+.leaflet-pane .selected-laar-tooltip::before {
+  border-top-color: #9A5B13;
+}
+
+
+/* COLLAPSIBLE MAP LEGEND */
+.map-legend__toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+  min-height: 36px;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--ink);
+  border: 0;
+  border-radius: 5px;
+  font-size: 12px;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+
+.map-legend__toggle:hover {
+  background: transparent !important;
+  border-color: transparent !important;
+}
+
+.map-legend__toggle-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 24px;
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-size: 17px;
+  line-height: 1;
+}
+
+.map-legend__content[hidden] {
+  display: none !important;
+}
+
+.map-legend__content {
+  padding-top: 5px;
+}
+
+.map-legend__content .map-legend__row {
+  margin-top: 5px;
+}
+
+@media (max-width: 760px) {
+  .map-legend {
+    width: min(158px, calc(100vw - 28px));
+    min-width: 0;
+    max-width: calc(100vw - 28px);
+    padding: 6px 8px;
+  }
+
+  .map-legend__toggle {
+    min-height: 34px;
+    font-size: 12px;
+  }
+
+  .map-legend__content {
+    max-height: 42vh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .map-legend__content .map-legend__row {
+    min-height: 22px;
+    margin: 4px 0;
+    font-size: 10px;
+  }
+
+  .map-legend__content .diriyah-legend-note {
+    margin-bottom: 2px;
+  }
+}
+
+
+/* The map cursor is set dynamically only when the pointer is within the
+   15 m snap radius of the nearest road permitted for the selected vehicle. */
+
+
+/* ---------------------------------------------------------------------
+   SHARED · Google Maps-inspired component overrides
+   --------------------------------------------------------------------- */
+/* GOOGLE MAPS-INSPIRED COMPONENT OVERRIDES */
+body > aside { box-shadow: 2px 0 8px rgba(60, 64, 67, 0.12); }
+a { color: #1A73E8; }
+:focus-visible { outline-color: rgba(26, 115, 232, 0.45); }
+body > aside input:focus,
+body > aside select:focus {
+  border-color: #1A73E8;
+  box-shadow: 0 0 0 2px rgba(26, 115, 232, 0.16);
+}
+body > aside .primary-button,
+body > aside .primary-button:hover:not(:disabled),
+.laar-gate-marker.is-selected,
+.laar-gate-icon:hover .laar-gate-marker.is-selected {
+  background: #1A73E8;
+  border-color: #1A73E8;
+  color: #FFFFFF;
+}
+body > aside .primary-button:hover:not(:disabled) {
+  background: #1765CC;
+  border-color: #1765CC;
+}
+body > aside .primary-button:active:not(:disabled) {
+  background: #1558B0;
+  border-color: #1558B0;
+}
+.laar-gate-marker,
+.laar-gate-marker::after { background-color: #5F6368; }
+.laar-gate-icon:hover .laar-gate-marker,
+.laar-gate-icon:hover .laar-gate-marker::after { background-color: #3C4043; }
+.laar-gate-marker.is-selected::after,
+.laar-gate-icon:hover .laar-gate-marker.is-selected::after { background-color: #1A73E8; }
+.laar-gate-marker.is-selected,
+.laar-gate-icon:hover .laar-gate-marker.is-selected {
+  outline-color: rgba(26, 115, 232, 0.24);
+  box-shadow: 0 2px 8px rgba(26, 115, 232, 0.3);
+}
+
+.map-legend {
+  background: rgba(255, 255, 255, 0.98);
+  border-color: #DADCE0;
+  box-shadow: 0 1px 5px rgba(60, 64, 67, 0.24);
+  color: #202124;
+}
+.leaflet-bar,
+.leaflet-control-layers {
+  border-color: #DADCE0 !important;
+  box-shadow: 0 1px 4px rgba(60, 64, 67, 0.22) !important;
+}
+.leaflet-bar a { color: #202124; }
+.leaflet-bar a:hover { background: #F1F3F4; }
+.leaflet-control-scale-line { color: #5F6368; border-color: #5F6368; }
+.leaflet-control-attribution { color: #5F6368; }
+
+
+/* Location and route tokens are defined once in the map palette above. */
+
+
+/* Definitive map canvas background — shared theme token. */
+#map {
+  background: var(--page-background);
+}
+
+/* ---------------------------------------------------------------------
+   MAP · Recenter control and live-location marker
+   --------------------------------------------------------------------- */
+/* High-visibility map recenter / live-location control */
+.leaflet-top.leaflet-right { z-index: 1200; }
+.leaflet-top.leaflet-right .leaflet-control { margin-top: 10px; margin-right: 14px; }
+.leaflet-top.leaflet-right .laar-recenter-control { margin-top: 10px; }
+.leaflet-control.laar-recenter-control {
+  appearance: none !important;
+  -webkit-appearance: none !important;
+  display: flex !important;
+  flex: 0 0 52px !important;
+  min-width: 52px !important;
+  min-height: 52px !important;
+  max-width: 52px !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+  overflow: visible !important;
+  line-height: 1 !important;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  padding: 11px;
+  background: #1A73E8;
+  color: #FFFFFF;
+  border: 3px solid var(--map-location-outline);
+  border-radius: 50%;
+  box-shadow: 0 2px 8px rgba(32, 33, 36, 0.42), 0 0 0 1px rgba(32, 33, 36, 0.18);
+  cursor: pointer;
+  transition: background-color 120ms ease, transform 120ms ease, box-shadow 120ms ease;
+}
+.leaflet-control.laar-recenter-control:hover {
+  background: #1558B0;
+  box-shadow: 0 3px 10px rgba(32, 33, 36, 0.48), 0 0 0 2px rgba(26, 115, 232, 0.2);
+  transform: scale(1.04);
+}
+.leaflet-control.laar-recenter-control:active {
+  background: #174EA6;
+  transform: scale(0.97);
+}
+.leaflet-control.laar-recenter-control svg {
+  display: block !important;
+  flex: 0 0 27px;
+  width: 27px !important;
+  min-width: 27px !important;
+  height: 27px !important;
+  min-height: 27px !important;
+  overflow: visible;
+  stroke: currentColor;
+}
+.leaflet-control.laar-recenter-control:focus-visible {
+  outline: 3px solid #F9AB00;
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .leaflet-control.laar-recenter-control {
+    transition: none;
+  }
+}
+
+
+/* ---------------------------------------------------------------------
+   MAP · Journey controls and direction guidance
+   --------------------------------------------------------------------- */
+/* LIVE JOURNEY OVERVIEW AND DIRECTION GUIDANCE */
+.journey-controls {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-color, #DADCE0);
+}
+.journey-guidance {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+  padding: 12px;
+  background: #E8F0FE;
+  border-radius: 10px;
+  color: #202124;
+}
+.journey-direction-arrow {
+  display: inline-flex;
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: #1A73E8;
+  color: #FFFFFF;
+  font-size: 30px;
+  transition: transform 180ms ease;
+}
+
+
+/* ---------------------------------------------------------------------
+   MAP / MENU · Journey prompts and mobile planner
+   --------------------------------------------------------------------- */
+/* Map-anchored live journey prompts: compact and positioned away from the
+   central route corridor. The route overview remains fully visible behind it. */
+.journey-controls {
+  position: fixed;
+  z-index: 1200;
+  right: max(18px, env(safe-area-inset-right));
+  bottom: max(18px, env(safe-area-inset-bottom));
+  width: min(300px, calc(100vw - 36px));
+  padding: 12px;
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid rgba(48, 44, 40, 0.14);
+  border-radius: 13px;
+  box-shadow: 0 4px 18px rgba(25, 35, 45, 0.18);
+  backdrop-filter: blur(8px);
+}
+.journey-controls p {
+  margin: 0 0 8px;
+  color: var(--text-primary);
+  font-size: 12px;
+  line-height: 1.4;
+}
+.journey-controls button {
+  width: 100%;
+  min-height: 40px;
+  margin: 5px 0 0;
+}
+.journey-controls .primary-button {
+  margin-bottom: 0;
+}
+.journey-guidance {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+  padding: 8px;
+  background: var(--teal-soft);
+  border-radius: 9px;
+}
+.journey-direction-arrow {
+  display: inline-flex;
+  flex: 0 0 38px;
+  width: 38px;
+  height: 38px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--teal);
+  color: white;
+  font-size: 26px;
+  transition: transform 180ms ease;
+}
+#journeyDirectionText {
+  font-size: 11px;
+  line-height: 1.35;
+}
+@media (max-width: 700px) {
+  .journey-controls {
+    right: max(12px, env(safe-area-inset-right));
+    bottom: max(12px, env(safe-area-inset-bottom));
+    width: min(260px, calc(100vw - 24px));
+    padding: 10px;
+  }
+  .journey-controls p { font-size: 11px; }
+  .journey-controls button { min-height: 38px; }
+}
+
+
+/* Keep the mobile planner title and panel toggle pinned while the panel scrolls. */
+@media (max-width: 760px) {
+  body > aside .site-header {
+    position: sticky;
+    top: -12px;
+    z-index: 5;
+    margin-top: -12px;
+    padding-top: 12px;
+    background: var(--panel-background, #fff);
+    box-shadow: 0 8px 10px -10px rgba(48, 44, 40, 0.35);
+  }
+
+  body > aside .site-header h1 {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  body > aside .mobile-panel-toggle {
+    position: relative;
+    z-index: 6;
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+
+  body > aside.mobile-panel-collapsed .site-header {
+    box-shadow: none;
+  }
+}
+
+
+/* Crisp, flat 2D live-location marker: bold arrow plus high-contrast position dot. */
+.laar-live-heading-marker {
+  width: 32px !important;
+  height: 42px !important;
+  border: 0 !important;
+  background: transparent !important;
+  overflow: visible !important;
+  pointer-events: auto;
+}
+.laar-live-heading-core {
+  position: absolute;
+  left: 50%;
+  top: 22px;
+  width: 18px;
+  height: 18px;
+  box-sizing: border-box;
+  display: block;
+  transform: translate(-50%, -50%);
+  border: 3px solid var(--map-location-outline);
+  border-radius: 50%;
+  background: #1769FF;
+  box-shadow: 0 0 0 1.5px #1249A8;
+}
+.laar-live-heading-arrow {
+  position: absolute;
+  left: 50%;
+  top: 1px;
+  width: 23px;
+  height: 24px;
+  transform: translateX(-50%);
+  background: #1769FF;
+  clip-path: polygon(50% 0, 100% 92%, 50% 72%, 0 92%);
+  filter: drop-shadow(0 1px 0 #FFFFFF) drop-shadow(0 1px 1px rgba(0,0,0,.35));
+}
+.laar-live-heading-arrow::after {
+  content: "";
+  position: absolute;
+  inset: 3px 5px 7px;
+  background: #FFFFFF;
+  opacity: .95;
+  clip-path: polygon(50% 0, 100% 92%, 50% 72%, 0 92%);
+}
+.journey-guidance .journey-direction-arrow,
+#journeyDirectionText { display: none !important; }
+.journey-guidance { padding: 8px 10px; }
+
+
+
+
+.journey-guidance .journey-direction-arrow,
+#journeyDirectionText { display: none !important; }
+.journey-guidance { padding: 8px 10px; }
+
+
+/* On phones, never let the floating journey card cover the route planner.
+   Show it when the planner is collapsed so the map can be used unobstructed. */
+@media (max-width: 760px) {
+  body:has(#navigationPanel:not(.mobile-panel-collapsed)) .journey-controls {
+    display: none !important;
+  }
+
+  body:has(#navigationPanel.mobile-panel-collapsed) .journey-controls {
+    right: 12px;
+    bottom: max(12px, env(safe-area-inset-bottom));
+    width: min(250px, calc(100vw - 24px));
+  }
+}
+
+
+/* ---------------------------------------------------------------------
+   MAP · Live-routing controls and journey panels
+   --------------------------------------------------------------------- */
+/* Live-routing controls: clear actions, accessible tap targets, and no overlap. */
+.journey-controls[hidden],
+.journey-controls button[hidden] { display: none !important; }
+.journey-controls {
+  box-sizing: border-box;
+  width: min(288px, calc(100vw - 32px));
+  padding: 13px;
+  color: var(--text-primary, #202124);
+}
+.journey-stage {
+  margin: 0 0 10px;
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.4;
+}
+.journey-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 7px;
+}
+.journey-controls .journey-actions button {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  margin: 0;
+  border-radius: 9px;
+  font-size: 14px;
+  font-weight: 650;
+}
+.journey-controls .stop-routing-button {
+  background: #FFFFFF;
+  color: #B3261E;
+  border: 1px solid #DADCE0;
+}
+.journey-controls .stop-routing-button:hover:not(:disabled) {
+  background: #FCE8E6;
+  border-color: #D93025;
+}
+
+@media (max-width: 760px) {
+  /* The map card only appears while the planner is collapsed. */
+  body:has(#navigationPanel:not(.mobile-panel-collapsed)) .journey-controls {
+    display: none !important;
+  }
+  body:has(#navigationPanel.mobile-panel-collapsed) .journey-controls {
+    left: auto;
+    right: max(12px, env(safe-area-inset-right));
+    bottom: max(12px, env(safe-area-inset-bottom));
+    width: min(250px, calc(100vw - 24px));
+    max-height: min(48vh, 360px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+
+
+/* Refined live-location icon: a crisp heading arrow, strong position dot,
+   and subtle halo for contrast on pale or detailed map backgrounds. */
+.laar-live-heading-marker {
+  width: 32px !important;
+  height: 42px !important;
+}
+.laar-live-heading-rotator {
+  position: absolute;
+  inset: 0;
+  display: block;
+  transform-origin: 50% 22px;
+  transform: rotate(var(--laar-live-heading, 0deg));
+}
+.laar-live-heading-marker::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 13px;
+  width: 30px;
+  height: 30px;
+  box-sizing: border-box;
+  transform: translate(-50%, -50%);
+  border: 1px solid rgba(26, 115, 232, 0.26);
+  border-radius: 50%;
+  background: rgba(26, 115, 232, 0.12);
+}
+.laar-live-heading-core {
+  top: 22px;
+  width: 17px;
+  height: 17px;
+  border: 3px solid var(--map-location-outline);
+  background: #1A73E8;
+  box-shadow: 0 0 0 1.5px #174EA6, 0 1px 4px rgba(32, 33, 36, 0.35);
+}
+.laar-live-heading-arrow {
+  top: 0;
+  width: 26px;
+  height: 27px;
+  background: #1A73E8;
+  clip-path: polygon(50% 0, 96% 92%, 50% 73%, 4% 92%);
+  filter: drop-shadow(0 1px 1px rgba(32, 33, 36, 0.42));
+}
+.laar-live-heading-arrow::after {
+  inset: 4px 8px 8px;
+  background: #FFFFFF;
+  clip-path: polygon(50% 0, 100% 92%, 50% 72%, 0 92%);
+}
+   and subtle halo for contrast on pale or detailed map backgrounds. */
+
+
+
+
+
+
+
+
+/* Mobile live-routing panel must layer above the LAAR navigation sheet. */
+@media (max-width: 760px) {
+  body > #journeyControls.journey-controls {
+    display: block !important;
+    position: fixed;
+    z-index: 1400;
+    left: auto;
+    right: max(12px, env(safe-area-inset-right));
+    bottom: max(12px, env(safe-area-inset-bottom));
+    width: min(250px, calc(100vw - 24px));
+    max-height: min(48vh, 360px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+
+
+/* ---------------------------------------------------------------------
+   MAP / MENU · Mobile map stacking and touch behaviour
+   --------------------------------------------------------------------- */
+/* Mobile: reserve pinch-zoom for the map, not the UI panels.
+   Vertical scrolling and normal control interaction remain available. */
+@media (max-width: 760px) {
+  body > aside,
+  body > #journeyControls.journey-controls {
+    touch-action: pan-y;
+    -ms-touch-action: pan-y;
+  }
+
+  body > aside button,
+  body > aside input,
+  body > aside select,
+  body > aside textarea,
+  body > #journeyControls button {
+    touch-action: manipulation;
+    -ms-touch-action: manipulation;
+  }
+}
+
+
+/* iOS/Safari and mobile browsers: block multi-touch zoom gestures on panels only. */
+@media (max-width: 760px) {
+  body > aside,
+  body > #journeyControls.journey-controls {
+    touch-action: pan-y !important;
+    -ms-touch-action: pan-y !important;
+  }
+}
+
+
+/* Mobile stacking: keep the live-routing card beneath Leaflet's layer/key
+   controls and never over the expanded LAAR navigation panel. */
+@media (max-width: 760px) {
+  body > #journeyControls.journey-controls {
+    z-index: 500 !important;
+  }
+
+  body:has(#navigationPanel:not(.mobile-panel-collapsed)) > #journeyControls.journey-controls {
+    display: none !important;
+  }
+
+  body:has(#navigationPanel.mobile-panel-collapsed) > #journeyControls.journey-controls {
+    display: block;
+  }
+}
+
+
+/* Final mobile stacking rules: Leaflet layer/map-key controls stay above the
+   live-routing card; the LAAR planner stays above the card when expanded. */
+@media (max-width: 760px) {
+  body > #journeyControls.journey-controls {
+    z-index: 500 !important;
+  }
+
+  body > #journeyControls.journey-controls[hidden] {
+    display: none !important;
+  }
+
+  body:has(#navigationPanel:not(.mobile-panel-collapsed)) > #journeyControls.journey-controls {
+    display: none !important;
+  }
+
+  body:has(#navigationPanel.mobile-panel-collapsed) > #journeyControls.journey-controls:not([hidden]) {
+    display: block !important;
+  }
+}
+
+
+/* ---------------------------------------------------------------------
+   MAP · Mobile live-route launcher and map controls
+   --------------------------------------------------------------------- */
+/* Mobile live-routing popup with a persistent, identifiable map-pin launcher. */
+
+@media (max-width: 760px) {
+  
+  
+  
+  body > #journeyControls.journey-controls {
+    display: none !important;
+    position: fixed;
+    z-index: 1050 !important;
+    top: calc(max(14px, env(safe-area-inset-top)) + 56px);
+    right: max(14px, env(safe-area-inset-right));
+    bottom: auto;
+    left: auto;
+    width: min(290px, calc(100vw - 28px));
+    max-height: min(58vh, 440px);
+    overflow-y: auto;
+    border: 1px solid #d7dedb;
+    border-radius: 14px;
+    box-shadow: 0 10px 30px rgba(0,0,0,.25);
+    overscroll-behavior: contain;
+  }
+  body > #journeyControls.journey-controls.mobile-popup-open:not([hidden]) {
+    display: block !important;
+  }
+  body > #journeyControls.journey-controls[hidden] {
+    display: none !important;
+  }
+}
+
+
+/* Mobile: place the recenter control on the left, directly beneath zoom. */
+@media (max-width: 760px) {
+  .leaflet-top.leaflet-left .leaflet-control-zoom {
+    margin-top: max(12px, env(safe-area-inset-top));
+    margin-left: max(12px, env(safe-area-inset-left));
+  }
+  .leaflet-top.leaflet-left .laar-recenter-control {
+    margin-top: 8px !important;
+    margin-left: max(12px, env(safe-area-inset-left)) !important;
+  }
+  .leaflet-top.leaflet-right .laar-recenter-control {
+    margin-top: 0 !important;
+  }
+}
+
+
+/* iOS double-tap protection: disable double-tap page zoom while preserving
+   normal single taps and Leaflet's map zoom controls/gestures. */
+@media (max-width: 760px) {
+  html, body {
+    touch-action: manipulation;
+  }
+  #map, #map .leaflet-container, #map .leaflet-interactive {
+    touch-action: pan-x pan-y pinch-zoom;
+  }
+  body > #journeyPopupToggle,
+  body > #journeyControls,
+  body > aside {
+    touch-action: manipulation;
+  }
+}
+
+
+/* Final mobile map-control placement: live route below the layers control,
+   and recenter in Leaflet's left control stack directly below zoom. */
+@media (max-width: 760px) {
+  
+
+  .leaflet-top.leaflet-left .leaflet-control-zoom {
+    margin-top: max(12px, env(safe-area-inset-top)) !important;
+    margin-left: max(12px, env(safe-area-inset-left)) !important;
+    margin-bottom: 0 !important;
+  }
+
+  .leaflet-top.leaflet-left .laar-recenter-control {
+    margin-top: 8px !important;
+    margin-left: max(12px, env(safe-area-inset-left)) !important;
+  }
+
+  .leaflet-top.leaflet-right .laar-recenter-control {
+    display: none !important;
+  }
+}
+
+
+/* Final mobile live-route placement: keep launcher and popup below the
+   top-right Leaflet layers control instead of sharing its vertical space. */
+@media (max-width: 760px) {
+  
+
+  body > #journeyControls.journey-controls {
+    top: calc(max(12px, env(safe-area-inset-top)) + 108px) !important;
+    right: max(12px, env(safe-area-inset-right)) !important;
+  }
+}
+
+
+/* Hide the route summary card entirely; routing and map rendering remain active. */
+
+
+
+/* ---------------------------------------------------------------------
+   MENU · Destination picker and radio groups
+   --------------------------------------------------------------------- */
+/* Navigation panel radio groups */
+.radio-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 0 0 14px;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.radio-options legend.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+.radio-options label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 5px 9px;
+  border: 1px solid var(--line, #d8d0c4);
+  border-radius: 999px;
+  background: var(--paper, #fff);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.radio-options input[type="radio"] {
+  width: 15px;
+  height: 15px;
+  min-height: 0;
+  margin: 0;
+  accent-color: var(--teal);
+}
+.radio-options label:has(input:checked) {
+  border-color: var(--teal);
+  background: var(--sand, #f2eee5);
+}
+#destinationSearch,
+#end {
+  width: 100%;
+  box-sizing: border-box;
+}
+.control-section > label[for="start"],
+.control-section > label[for="destinationSearch"],
+.control-section > label[for="end"] {
+  display: block;
+  margin: 8px 0 5px;
+}
+@media (max-width: 480px) {
+  .radio-options { gap: 6px; }
+  .radio-options label { padding: 5px 7px; font-size: 11px; }
+}
+
+
+/* ---------------------------------------------------------------------
+   MAP / KEY · Final marker and key overrides
+   --------------------------------------------------------------------- */
+/* Final gate-icon overrides: keep the guard and map key light in every theme. */
+.leaflet-container .laar-gate-marker,
+.leaflet-container .laar-gate-icon:hover .laar-gate-marker,
+.leaflet-container .laar-gate-marker.is-selected,
+.leaflet-container .laar-gate-icon:hover .laar-gate-marker.is-selected {
+  background: #FFFFFF !important;
+  background-color: #FFFFFF !important;
+  border: 1px solid #D5E1E9 !important;
+  border-radius: 50% !important;
+  color: #F28C28 !important;
+  outline: none !important;
+  box-shadow: 0 2px 7px rgba(21, 43, 66, 0.12) !important;
+}
+.leaflet-container .laar-gate-marker::after,
+.leaflet-container .laar-gate-marker.is-selected::after {
+  content: none !important;
+  display: none !important;
+}
+.leaflet-container .security-guard-symbol__head,
+.leaflet-container .security-guard-symbol__cap,
+.leaflet-container .security-guard-symbol__body {
+  fill: #F28C28 !important;
+}
+.leaflet-container .security-guard-symbol__badge {
+  fill: #FFFFFF !important;
+}
+.leaflet-container .leaflet-tooltip.laar-gate-label {
+  margin-top: 0 !important;
+  padding: 5px 9px !important;
+  background: rgba(255, 255, 255, 0.97) !important;
+  color: var(--navy) !important;
+  border: 1px solid #D5E1E9 !important;
+  border-radius: 6px !important;
+  box-shadow: 0 2px 7px rgba(21, 43, 66, 0.12) !important;
+}
+.leaflet-container .leaflet-tooltip-bottom.laar-gate-label::before {
+  border-bottom-color: #D5E1E9 !important;
+}
+.map-legend .legend-gate,
+.map-legend .legend-gate.legend-gate--selected {
+  background: #FFFFFF !important;
+  background-color: #FFFFFF !important;
+  border: 1px solid #D5E1E9 !important;
+  border-radius: 50% !important;
+  outline: none !important;
+  box-shadow: 0 2px 7px rgba(21, 43, 66, 0.12) !important;
+}
+
+
+/* Final gate marker sizing and compact gate labels. */
+.leaflet-container .laar-gate-marker {
+  width: 33px !important;
+  height: 33px !important;
+}
+.leaflet-container .leaflet-tooltip.laar-gate-label {
+  padding: 2.5px 4.5px !important;
+}
+.map-legend .legend-gate .security-guard-symbol {
+  width: 75% !important;
+  height: 75% !important;
+}
+
+
+/* Gate labels now sit above the marker, centered with minimal separation. */
+.leaflet-container .leaflet-tooltip-top.laar-gate-label::before {
+  border-top-color: #D5E1E9 !important;
+}
+
+
+/* Compact vertical rhythm for map-key entries. */
+.map-legend__row {
+  min-height: 22px;
+  margin-bottom: 3px;
+  line-height: 1.25;
+}
+.map-legend__title {
+  margin-bottom: 6px;
+}
+
+
+/* Remove the obsolete road-visibility note from the map key. */
+
+
+/* Map-key-only major road sample mirrors the map casing (6px) and road line (4px). */
+.map-legend .map-key-major-road {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 30px;
+  width: 30px;
+  height: 6px;
+  background: var(--map-major-road-outline);
+}
+.map-legend .map-key-major-road > span {
+  display: block;
+  width: 100%;
+  height: 4px;
+  background: var(--map-major-road);
+}
+
+
+/* Align map-key symbols in a fixed centered column; labels share a left edge. */
+.map-legend .map-legend__content .map-legend__row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.map-legend .map-legend__content .map-legend__row > span:first-child {
+  flex: 0 0 30px;
+  width: 30px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.map-legend .map-legend__content .map-legend__row > span:last-child {
+  flex: 1 1 auto;
+  min-width: 0;
+  text-align: left;
+}
+
+
+/* Keep the location dot at its original size while centering it in the icon column. */
+.map-legend .map-legend__content .map-legend__row > .legend-location {
+  flex: 0 0 30px;
+  width: 30px;
+  height: 30px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  position: relative;
+}
+.map-legend .map-legend__content .map-legend__row > .legend-location::before {
+  content: "";
+  display: block;
+  width: 16px;
+  height: 16px;
+  box-sizing: content-box;
+  background: var(--map-location);
+  border: 3px solid var(--map-location-outline);
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--map-location) 30%, transparent);
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+
+
+/* ---------------------------------------------------------------------
+   MAP · Map loading overlay and animation
+   --------------------------------------------------------------------- */
+/* Initial application loading overlay. */
+.map-loading-dialog {
+  position: fixed;
+  z-index: 10000;
+  top: 50%;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-width: 190px;
+  padding: 16px 20px;
+  color: #243447;
+  background: rgba(255, 255, 255, 0.97);
+  border: 1px solid #d7dde5;
+  border-radius: 8px;
+  box-shadow: 0 8px 28px rgba(20, 35, 50, 0.18);
+  font-size: 15px;
+  font-weight: 600;
+  transform: translate(-50%, -50%);
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 350ms ease, visibility 350ms ease;
+}
+.map-loading-dialog.is-hidden {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+.map-loading-dialog[hidden] {
+  display: none;
+}
+.map-loading-dialog__spinner {
+  width: 17px;
+  height: 17px;
+  flex: 0 0 17px;
+  border: 2px solid #d5dce5;
+  border-top-color: #7189a8;
+  border-radius: 50%;
+  animation: map-loading-spin 800ms linear infinite;
+}
+@keyframes map-loading-spin {
+  to { transform: rotate(360deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .map-loading-dialog,
+  .map-loading-dialog__spinner {
+    transition: none;
+    animation: none;
+  }
+}
+
+
+/* ---------------------------------------------------------------------
+   MAP / MENU · Live-routing panel and header controls
+   --------------------------------------------------------------------- */
+/* Compact live-routing panel: fixed title, small Start/Stop controls. */
+body > #journeyControls.journey-controls {
+  left: auto !important;
+  right: 12px !important;
+  bottom: 12px !important;
+  top: auto !important;
+  width: 154px !important;
+  max-width: calc(100vw - 24px) !important;
+  max-height: none !important;
+  padding: 7px 8px !important;
+  border-radius: 8px !important;
+  gap: 5px !important;
+  text-align: center !important;
+}
+#journeyControls .journey-stage {
+  margin: 0 0 5px !important;
+  font-size: 12px !important;
+  line-height: 1.2 !important;
+  font-weight: 700 !important;
+  text-align: center !important;
+}
+#journeyControls .journey-actions {
+  display: flex;
+  justify-content: center;
+  gap: 5px;
+}
+#journeyControls .journey-actions button {
+  min-width: 0 !important;
+  min-height: 26px !important;
+  height: 26px !important;
+  padding: 3px 8px !important;
+  font-size: 11px !important;
+  line-height: 1 !important;
+  border-radius: 5px !important;
+}
+#journeyControls #startLiveRoute {
+  background: #218739 !important;
+  border-color: #1b702f !important;
+  color: #fff !important;
+}
+#journeyControls #stopLiveRoute {
+  background: #c62828 !important;
+  border-color: #a91f1f !important;
+  color: #fff !important;
+}
+
+@media (max-width: 760px) {
+  /* Keep live-routing controls out of the way while destination selection is open. */
+  
+  body > #journeyControls.journey-controls,
+  body:has(#navigationPanel:not(.mobile-panel-collapsed)) > #journeyControls.journey-controls {
+    display: none !important;
+  }
+  body:has(#navigationPanel.mobile-panel-collapsed) > #journeyControls.journey-controls:not([hidden]) {
+    display: block !important;
+    position: fixed !important;
+    left: max(0px, env(safe-area-inset-left)) !important;
+    right: max(0px, env(safe-area-inset-right)) !important;
+    bottom: max(0px, env(safe-area-inset-bottom)) !important;
+    top: auto !important;
+    width: auto !important;
+    max-width: none !important;
+    max-height: 35vh !important;
+    margin: 0 !important;
+    padding: 8px 12px !important;
+    border-radius: 10px 10px 0 0 !important;
+  }
+  body > #journeyControls.journey-controls[hidden] {
+    display: none !important;
+  }
+}
+
+
+/* Keep the desktop live-routing panel compact while tracking is active. */
+@media (min-width: 761px) {
+  body > #journeyControls.journey-controls #journeyGuidance {
+    display: none !important;
+  }
+}
+
+/* Header controls: planner visibility and live-route start/stop. */
+.header-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 7px;
+  flex: 0 0 auto;
+}
+.header-actions .mobile-panel-toggle,
+.header-actions .live-route-toggle {
+  min-height: 36px;
+  padding: 7px 12px;
+  border: 1px solid #1a73e8;
+  border-radius: 8px;
+  background: #1a73e8;
+  color: #fff;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.header-actions .live-route-toggle {
+  border-color: #218739;
+  background: #218739;
+}
+.header-actions .live-route-toggle.is-stop {
+  border-color: #c62828;
+  background: #c62828;
+}
+.header-actions .live-route-toggle:disabled {
+  border-color: #aeb4bb;
+  background: #d9dde2;
+  color: #646b73;
+  cursor: not-allowed;
+  opacity: 1;
+}
+@media (max-width: 760px) {
+  body > aside .site-header { gap: 8px; }
+  .header-actions { gap: 5px; }
+  .header-actions .mobile-panel-toggle,
+  .header-actions .live-route-toggle { padding: 7px 9px; font-size: 12px; }
+  body > #journeyControls.journey-controls { display: none !important; }
+}
+
+/* Keep the desktop header unchanged; these paired controls are for the mobile sheet. */
+@media (min-width: 761px) {
+  .header-actions { display: contents; }
+  .header-actions .live-route-toggle { display: none; }
+}
+
+/* Keep the paired header controls aligned and identical in size. */
+.header-actions .mobile-panel-toggle,
+.header-actions .live-route-toggle {
+  box-sizing: border-box;
+  width: 112px;
+  min-width: 112px;
+  height: 38px;
+  min-height: 38px;
+  padding: 6px 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.1;
+}
+.header-actions .mobile-panel-toggle:disabled {
+  opacity: 1;
+  cursor: pointer;
+}
+@media (max-width: 760px) {
+  .header-actions .mobile-panel-toggle,
+  .header-actions .live-route-toggle {
+    width: 112px;
+    min-width: 112px;
+    height: 38px;
+    min-height: 38px;
+    font-size: 12px;
+  }
+}
+
+/* The menu toggle is always enabled and blue, regardless of generic disabled-button styles. */
+#panelToggle.mobile-panel-toggle,
+#panelToggle.mobile-panel-toggle:disabled,
+#panelToggle.mobile-panel-toggle:disabled:hover,
+#panelToggle.mobile-panel-toggle:disabled:active {
+  background: #1a73e8 !important;
+  border-color: #1a73e8 !important;
+  color: #fff !important;
+  opacity: 1 !important;
+  cursor: pointer !important;
+  pointer-events: auto !important;
+}
+
+
+/* Native mobile select menus can flicker inside transformed fixed panels.
+   Collapse the planner by clipping its height instead of translating it. */
+@media (max-width: 760px) {
+  body > #navigationPanel {
+    transform: none !important;
+    transition: none !important;
+    will-change: auto !important;
+    backface-visibility: visible !important;
+  }
+  body > #navigationPanel.mobile-panel-collapsed {
+    transform: none !important;
+    height: 76px !important;
+    min-height: 76px !important;
+    max-height: 76px !important;
+    overflow: hidden !important;
+    transition: none !important;
+  }
+  body > #navigationPanel:not(.mobile-panel-collapsed) {
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: 84vh !important;
+    max-height: 84dvh !important;
+    overflow-y: auto !important;
+  }
+}
+
+
+/* Compact destination filter controls and floating filter panel. */
+.destination-filter-bar { display:flex; align-items:center; justify-content:space-between; gap:8px; margin:4px 0 7px; }
+.contractor-filter-trigger { display:inline-flex; align-items:center; gap:5px; cursor:pointer; font-size:12px; line-height:1.2; }
+.contractor-filter-trigger input { width:13px; height:13px; margin:0; }
+.destination-filter-clear { padding:3px 7px; font-size:11px; line-height:1.2; }
+.destination-filter-clear:disabled { opacity:.45; cursor:default; }
+.contractor-filter-wrap { position:relative; margin:0; }
+.contractor-filter-dialog {
+  position:absolute; z-index:1600; top:calc(100% + 4px); left:0;
+  width:min(340px, calc(100vw - 36px)); max-height:min(68vh, 460px);
+  display:flex; flex-direction:column; padding:9px;
+  border:1px solid var(--border-color, #b8bec5); border-radius:8px;
+  background:var(--panel-background, #fff); color:var(--text-color, #222);
+  box-shadow:0 6px 20px rgba(0,0,0,.2);
+}
+.contractor-filter-dialog[hidden] { display:none !important; }
+.contractor-filter-heading { display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:13px; }
+.contractor-filter-heading button {
+  border:1px solid var(--border-color, #d5d9dd);
+  border-radius:6px;
+  background:#e6edf2;
+  color:#50555b;
+  font-size:12px;
+  font-weight:600;
+  line-height:1.2;
+  padding:4px 11px;
+}
+.contractor-filter-heading button:hover {
+  background:#e8eaec;
+}
+.destination-filter-groups { display:grid; grid-template-columns:1fr; gap:2px !important; min-height:0; overflow-y:auto; margin-top:3px; }
+.destination-filter-group { min-width:0; margin:0 !important; padding:2px 5px 3px; border:1px solid var(--border-color, #e2e5e8); border-radius:6px; }
+.destination-filter-group legend { padding:0 3px; font-size:11px; font-weight:700; line-height:12px; }
+.contractor-filter-options { display:grid; grid-template-columns:minmax(0,1fr); gap:0 !important; max-height:120px; overflow-y:auto; }
+.contractor-filter-options > .contractor-filter-option { box-sizing:border-box; display:flex !important; align-items:center; gap:4px; width:100%; min-width:0; min-height:13px !important; height:13px; margin:0 !important; padding:0 !important; font-size:11px; line-height:12px !important; cursor:pointer; }
+.contractor-filter-option span { display:block; overflow-wrap:anywhere; line-height:12px !important; }
+.contractor-filter-options > .contractor-filter-option input { flex:0 0 12px; width:12px; height:12px; margin:0 !important; padding:0; }
+
+/* Custom destination picker avoids native mobile select popover/repaint issues. */
+#end[aria-hidden="true"] { display: none !important; }
+.destination-picker-toggle {
+  display: block;
+  width: 100%;
+  min-height: 42px;
+  padding: 10px 12px;
+  text-align: left;
+  border: 1px solid var(--border-color, #b8bec5);
+  border-radius: 8px;
+  background: var(--panel-background, #fff);
+  color: var(--text-color, #222);
+  font: inherit;
+  cursor: pointer;
+}
+.destination-picker-toggle::after {
+  content: "▾";
+  float: right;
+  margin-left: 10px;
+}
+.destination-picker-toggle:disabled { opacity: .55; cursor: not-allowed; }
+.destination-picker-list {
+  margin-top: 5px;
+  max-height: 34vh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--border-color, #b8bec5);
+  border-radius: 8px;
+  background: var(--panel-background, #fff);
+  box-shadow: 0 4px 14px rgba(0,0,0,.12);
+}
+.destination-picker-list[hidden] { display: none !important; }
+.destination-picker-option {
+  display: block;
+  width: 100%;
+  padding: 10px 12px;
+  border: 0;
+  border-bottom: 1px solid var(--border-color, #e2e5e8);
+  border-radius: 0;
+  background: transparent;
+  color: var(--text-color, #222);
+  text-align: left;
+  font: inherit;
+  line-height: 1.3;
+}
+.destination-picker-option:last-child { border-bottom: 0; }
+.destination-picker-option[aria-selected="true"] { background: rgba(26,115,232,.12); font-weight: 700; }
+.destination-picker-option:active { background: rgba(26,115,232,.2); }
+.destination-picker-empty { margin: 0; padding: 12px; color: var(--muted-text-color, #666); }
+
+
+/* Retire the legacy floating live-routing dialog on mobile; header controls replace it. */
+@media (max-width: 760px) {
+  body > #journeyControls.journey-controls,
+  body > #journeyControls.journey-controls:not([hidden]),
+  body > #journeyControls.journey-controls[hidden] {
+    display: none !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+  }
+}
+
+
+/* Start keeps the same green appearance when disabled; disabled affects clicks only. */
+.header-actions .live-route-toggle:not(.is-stop),
+.header-actions .live-route-toggle:not(.is-stop):disabled,
+.header-actions .live-route-toggle:not(.is-stop):disabled:hover,
+.header-actions .live-route-toggle:not(.is-stop):disabled:active {
+  background: #218739 !important;
+  border-color: #218739 !important;
+  color: #fff !important;
+  opacity: 1 !important;
+}
+.header-actions .live-route-toggle.is-stop,
+.header-actions .live-route-toggle.is-stop:disabled {
+  background: #c62828 !important;
+  border-color: #c62828 !important;
+  color: #fff !important;
+  opacity: 1 !important;
+}
+
+
+/* Separate each primary navigation section consistently, as in Share. */
+#navigationPanel > .control-section {
+  padding-top: 18px;
+  border-top: 1px solid var(--border-color);
+}
+
+
+/* Header menu and live-route buttons are mobile-only controls. */
+@media (min-width: 761px) {
+  .header-actions .mobile-panel-toggle,
+  .header-actions .live-route-toggle {
+    display: none !important;
+  }
+}
+
+
+/* Destination reachability diagnostics within Development Features. */
+/* ---------------------------------------------------------------------
+   MENU · Vehicle selector and responsive tiles
+   --------------------------------------------------------------------- */
+/* Vehicle type selector: compact icon tiles with labels underneath. */
+.vehicle-options {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 7px;
+  margin-top: 8px;
+}
+.vehicle-options label {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 0;
+  min-height: 58px;
+  margin: 0;
+  padding: 4px 2px 4px;
+  border: 1px solid #d8dfe7;
+  border-radius: 8px;
+  background: #fff;
+  color: #111;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+.vehicle-options label:has(input:checked) {
+  background: #d5e8fb;
+  border-color: #6b9fd0;
+  color: #111;
+  box-shadow: inset 0 0 0 1px rgba(66, 133, 244, 0.12);
+}
+.vehicle-options label:hover {
+  background: #edf5fc;
+  border-color: #9bbfe0;
+}
+.vehicle-options label:has(input:checked):hover {
+  background: #c9e1f8;
+  border-color: #548fc7;
+}
+.vehicle-options input[type="radio"] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+.vehicle-options label:focus-within {
+  outline: 2px solid #8aa9c2;
+  outline-offset: 2px;
+}
+.vehicle-options .vehicle-icon {
+  display: block;
+  width: 32px;
+  height: 23px;
+  margin: 0;
+  color: #111;
+  flex: 0 0 auto;
+}
+.vehicle-options .vehicle-label {
+  display: block;
+  margin: 0;
+  color: #303841;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.15;
+  text-align: center;
+  white-space: normal;
+}
+@media (max-width: 480px) {
+  .vehicle-options {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .vehicle-options label {
+    min-height: 54px;
+    padding: 4px 1px 3px;
+  }
+  .vehicle-options .vehicle-icon {
+    width: 30px;
+    height: 22px;
+  }
+  .vehicle-options .vehicle-label {
+    font-size: 9px;
+  }
+}
+
+
+/* Route loading sits above the initial map-loading overlay when needed. */
+.routes-loading-dialog {
+  z-index: 10001;
+}
+
+
+
+
+
+/* ---------------------------------------------------------------------
+   KEY · Final map-key symbol rendering
+   Kept late in source order to preserve the existing cascade.
+   --------------------------------------------------------------------- */
+
+/* Map-key symbol rendering — explicit rules for the current addMapLegend markup.
+   !important prevents older theme overrides from suppressing the samples. */
+.map-legend .legend-symbol-main-road,
+.map-legend .legend-symbol-minor-road,
+.map-legend .legend-symbol-haul-road {
+  display: inline-flex !important;
+  flex: 0 0 30px !important;
+  width: 30px !important;
+  min-width: 30px !important;
+  height: 6px !important;
+  min-height: 6px !important;
+  box-sizing: border-box !important;
+  align-items: center !important;
+  justify-content: center !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+}
+.map-legend .legend-symbol-main-road {
+  background: var(--map-major-road-outline, #7189A8) !important;
+}
+.map-legend .legend-symbol-minor-road,
+.map-legend .legend-symbol-haul-road {
+  background: var(--map-road-outline, #C5C9CE) !important;
+}
+.map-legend .legend-symbol-main-road > span,
+.map-legend .legend-symbol-minor-road > span,
+.map-legend .legend-symbol-haul-road > span {
+  display: block !important;
+  flex: 0 0 100% !important;
+  width: 100% !important;
+  height: 4px !important;
+  min-height: 4px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+}
+.map-legend .legend-symbol-main-road > span {
+  background: var(--map-major-road, #92A9C6) !important;
+}
+.map-legend .legend-symbol-minor-road > span {
+  background: var(--map-public-road, #FFFFFF) !important;
+}
+.map-legend .legend-symbol-haul-road > span {
+  background: var(--map-haul-road, #F28C28) !important;
+}
+.map-legend .legend-symbol-destination {
+  display: inline-block !important;
+  flex: 0 0 26px !important;
+  width: 26px !important;
+  min-width: 26px !important;
+  height: 18px !important;
+  min-height: 18px !important;
+  box-sizing: border-box !important;
+  background: color-mix(in srgb, var(--map-area-fill, #8AB4F8) 30%, transparent) !important;
+  border: 2px solid var(--map-area-outline, #1A73E8) !important;
+  border-radius: 4px !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+}
+.map-legend .legend-symbol-route {
+  display: inline-block !important;
+  flex: 0 0 30px !important;
+  width: 30px !important;
+  min-width: 30px !important;
+  height: 5px !important;
+  min-height: 5px !important;
+  box-sizing: border-box !important;
+  background: var(--map-route, #4285F4) !important;
+  border: 0 !important;
+  border-radius: 4px !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+}
+
+
+/* SVG road and destination samples in the map key. */
+/* Map key SVG symbols use explicit geometry and colors matching map layers. */
+.map-legend .map-key-svg {
+  display: block !important;
+  flex: 0 0 30px !important;
+  width: 30px !important;
+  min-width: 30px !important;
+  height: auto !important;
+  overflow: visible !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+}
+.map-legend .map-key-destination {
+  height: 20px !important;
+}
+
+
+
+
+
+/* ---------------------------------------------------------------------
+   SHARED · Typography for the sidebar, menus and application dialogs.
+   --------------------------------------------------------------------- */
+:where(body > aside, #journeyControls, [role="dialog"], .map-loading-dialog,
+       .destination-picker-list, .destination-picker-option) {
+  font-family: var(--font-main) !important;
+  font-size: 14px !important;
+}
+
+:where(body > aside, #journeyControls, [role="dialog"], .map-loading-dialog,
+       .destination-picker-list) :where(p, label, span, li, small, button,
+       input, select, textarea, option, legend, summary, .field-help, .journey-footnote) {
+  font-family: var(--font-main) !important;
+  font-size: 14px !important;
+  color: #5F6368;
+}
+
+:where(body > aside, #journeyControls, [role="dialog"], .map-loading-dialog,
+       .destination-picker-list) :where(h1, h2, h3, h4, strong, legend,
+       .contractor-filter-heading) {
+  font-family: var(--font-main) !important;
+  font-size: 14px !important;
+  font-weight: 700 !important;
+  color: #202124 !important;
+}
+
+:where(body > aside, #journeyControls, [role="dialog"]) :where(input, select, textarea, button) {
+  font-family: var(--font-main) !important;
+  font-size: 14px !important;
+}
+
+:where(body > aside, #journeyControls, [role="dialog"]) :where(button.primary-button, .primary-button) {
+  color: #FFFFFF !important;
+}
+
+:where(body > aside, #journeyControls, [role="dialog"]) :where(button:disabled) {
+  color: #80868B !important;
+}
+
+/* Filter options: readable 14px text with slightly more breathing room. */
+.contractor-filter-options > .contractor-filter-option {
+  min-height: 19px !important;
+  height: auto !important;
+  padding: 2px 0 !important;
+  font-family: var(--font-main) !important;
+  font-size: 14px !important;
+  line-height: 15px !important;
+  color: #5F6368 !important;
+}
+.contractor-filter-option span {
+  font-family: var(--font-main) !important;
+  font-size: 14px !important;
+  line-height: 15px !important;
+  color: #5F6368 !important;
+}
+.contractor-filter-options > .contractor-filter-option input {
+  flex-basis: 13px;
+  width: 13px;
+  height: 13px;
+}
+.contractor-filter-group legend,
+.contractor-filter-heading strong {
+  font-family: var(--font-main) !important;
+  font-size: 14px !important;
+  font-weight: 700 !important;
+  color: #202124 !important;
+}
+
+
+/* Final typography and spacing pass: 12px interface text, softer greys. */
+
+body {
+  color: var(--text-primary);
+}
+:where(body > aside, #journeyControls, [role="dialog"], .map-loading-dialog,
+       .destination-picker-list, .destination-picker-option) {
+  font-family: var(--font-main) !important;
+  font-size: 12px !important;
+  color: #747A80 !important;
+}
+:where(body > aside, #journeyControls, [role="dialog"], .map-loading-dialog,
+       .destination-picker-list) :where(p, label, span, li, small, button,
+       input, select, textarea, option, summary, .field-help, .journey-footnote) {
+  font-family: var(--font-main) !important;
+  font-size: 12px !important;
+  color: #747A80;
+}
+:where(body > aside, #journeyControls, [role="dialog"], .map-loading-dialog,
+       .destination-picker-list) :where(h1, h2, h3, h4, strong, legend) {
+  font-family: var(--font-main) !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  color: #30343A !important;
+}
+
+/* Filter lists: compact, but not cramped; retain one column. */
+.destination-filter-groups { gap: 2px !important; }
+.destination-filter-group { padding: 2px 5px 3px !important; }
+.contractor-filter-options {
+  grid-template-columns: minmax(0, 1fr) !important;
+  gap: 0 !important;
+}
+.contractor-filter-options > .contractor-filter-option {
+  display: flex !important;
+  align-items: center !important;
+  box-sizing: border-box !important;
+  width: 100% !important;
+  min-height: 16px !important;
+  height: 16px !important;
+  margin: 0 !important;
+  padding: 1px 0 !important;
+  gap: 4px !important;
+  font-family: var(--font-main) !important;
+  font-size: 12px !important;
+  line-height: 14px !important;
+  color: #747A80 !important;
+}
+.contractor-filter-option span {
+  font-family: var(--font-main) !important;
+  font-size: 12px !important;
+  line-height: 14px !important;
+  color: #747A80 !important;
+}
+.contractor-filter-options > .contractor-filter-option input {
+  flex: 0 0 12px !important;
+  width: 12px !important;
+  height: 12px !important;
+  margin: 0 !important;
+}
+.contractor-filter-group legend,
+.contractor-filter-heading strong {
+  font-family: var(--font-main) !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  color: #30343A !important;
+}
+
+/* ---------------------------------------------------------------------
+   KEY / MAP · Key and Leaflet control typography
+   --------------------------------------------------------------------- */
+/* Map key and Leaflet map-layer menu use the same 12px interface typography. */
+.map-legend,
+.map-legend :where(*),
+.leaflet-control-layers,
+.leaflet-control-layers :where(*) {
+  font-family: var(--font-main) !important;
+  font-size: 12px !important;
+}
+.map-legend { color: #747A80 !important; }
+.map-legend__title {
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  color: #30343A !important;
+}
+.map-legend__row,
+.map-legend__row :where(span) {
+  font-size: 12px !important;
+  line-height: 1.2 !important;
+  color: #747A80 !important;
+}
+.leaflet-control-layers label,
+.leaflet-control-layers label span {
+  font-size: 12px !important;
+  line-height: 1.25 !important;
+  color: #747A80 !important;
+}
+.leaflet-control-layers-expanded { padding: 8px 10px !important; }
+
+/* Vehicle names: readable grey text rather than black. */
+.vehicle-options .vehicle-label {
+  font-family: var(--font-main) !important;
+  font-size: 12px !important;
+  line-height: 1.15 !important;
+  color: #747A80 !important;
+}
+
+
+/* Filter option hit areas: separate rows clearly and centre each checkbox. */
+.contractor-filter-options {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) !important;
+  grid-auto-rows: minmax(22px, auto) !important;
+  align-content: start !important;
+  gap: 1px !important;
+}
+.contractor-filter-options > label.contractor-filter-option {
+  position: relative !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  box-sizing: border-box !important;
+  width: 100% !important;
+  min-height: 22px !important;
+  height: auto !important;
+  margin: 0 !important;
+  padding: 3px 1px !important;
+  gap: 6px !important;
+  line-height: 16px !important;
+  cursor: pointer !important;
+  overflow: visible !important;
+}
+.contractor-filter-options > label.contractor-filter-option > input[type="checkbox"] {
+  position: static !important;
+  display: block !important;
+  flex: 0 0 13px !important;
+  width: 13px !important;
+  min-width: 13px !important;
+  height: 13px !important;
+  min-height: 13px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  transform: none !important;
+  pointer-events: auto !important;
+  align-self: center !important;
+}
+.contractor-filter-options > label.contractor-filter-option > span {
+  display: block !important;
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  line-height: 16px !important;
+}
+
+
+/* Unreachable destinations remain selectable but are clearly flagged. */
+.destination-picker-option.is-unreachable {
+  color: #c62828 !important;
+}
+.destination-picker-option.is-unreachable:hover,
+.destination-picker-option.is-unreachable:focus-visible {
+  color: #a51f1f !important;
+}
+
+
+/* Collapsed mobile summary: vehicle symbol and destination in a light-grey pill. */
+.mobile-header-summary {
+  display: none;
+}
+@media (max-width: 760px) {
+  body > #navigationPanel.mobile-panel-collapsed .site-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 56px;
+    margin: 0;
+    padding: 0;
+  }
+  body > #navigationPanel.mobile-panel-collapsed .site-header h1 {
+    display: none;
+  }
+  body > #navigationPanel.mobile-panel-collapsed .mobile-header-summary {
+    display: flex;
+    align-items: center;
+    flex: 1 1 auto;
+    min-width: 0;
+    box-sizing: border-box;
+    gap: 8px;
+    overflow: hidden;
+    padding: 6px 10px;
+    border: 1px solid #e1e3e5;
+    border-radius: 999px;
+    background: #e6edf2;
+    color: #747A80;
+    font-family: var(--font-main);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.25;
+    white-space: nowrap;
+  }
+  .mobile-header-summary__vehicle-icon {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 20px;
+    color: #747A80;
+  }
+  .mobile-header-summary__vehicle-icon img {
+    display: block;
+    width: 22px;
+    height: 16px;
+    object-fit: contain;
+  }
+  #mobileHeaderDestination {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  body > #navigationPanel.mobile-panel-collapsed .header-actions {
+    flex: 0 0 auto;
+    gap: 5px;
+  }
+  body > #navigationPanel.mobile-panel-collapsed .header-actions .mobile-panel-toggle,
+  body > #navigationPanel.mobile-panel-collapsed .header-actions .live-route-toggle {
+    width: 92px;
+    min-width: 92px;
+  }
+}
+
+
+/* Destination type filters are presented as three fixed columns. */
+.destination-type-filter-group .contractor-filter-options {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  column-gap: 10px !important;
+  row-gap: 1px !important;
+}
+
+
+/* Show eight contractor choices before the contractor list itself scrolls. */
+.destination-filter-group:not(.destination-type-filter-group) .contractor-filter-options {
+  max-height: 184px !important;
+  overflow-y: auto !important;
+}
+
+
+/* Small developer credit at the bottom of the sidebar. */
+.sidebar-credit {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  margin: 26px 0 2px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border-color);
+  color: var(--text-muted);
+  font-size: 11px;
+  line-height: 1.2;
+}
+.sidebar-credit img {
+  display: block;
+  width: auto;
+  max-width: 112px;
+  max-height: 24px;
+  object-fit: contain;
+}
+@media (max-width: 760px) {
+  .sidebar-credit {
+    margin-top: 20px;
+  }
+}
+
+
+/* ---------------------------------------------------------------------
+   KEY / MAP · Road-name labels and legend controls
+   --------------------------------------------------------------------- */
+/* Road-name labels rendered from data/road_names.geojson. */
+.leaflet-tooltip.site-road-label {
+  background: rgba(245, 246, 247, 0.94);
+  color: #59616A;
+  border: 1px solid rgba(210, 214, 218, 0.9);
+  border-radius: 5px;
+  box-shadow: none;
+  padding: 2px 5px;
+  font-family: var(--font-main);
+  font-size: 9px;
+  font-weight: 400;
+  line-height: 1.2;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.leaflet-tooltip.site-road-label::before {
+  display: none;
+}
+
+.map-legend__row--road-names {
+  gap: 8px;
+}
+
+.legend-road-name {
+  display: inline-flex;
+  flex: 0 0 26px;
+  width: 26px;
+  height: 17px;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  padding: 0 3px;
+  border: 1px solid #D2D6DA;
+  border-radius: 5px;
+  background: #F1F2F3;
+  color: #59616A;
+  font-size: 8px;
+  font-weight: 400;
+  line-height: 1;
+}
+
+.map-legend__checkbox {
+  flex: 0 0 auto;
+  width: 14px;
+  height: 14px;
+  margin: 0 1px 0 auto;
+  accent-color: var(--teal);
+  cursor: pointer;
+}
+
+
+/* Temporary live GPS coordinate readout for field verification. */
+/* ---------------------------------------------------------------------
+   MAP · Runtime-generated popup and route feedback presentation
+   --------------------------------------------------------------------- */
+
+.road-popup__details {
+  white-space: pre-line;
+}
+
+.route-failure-banner {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  z-index: 2000;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  max-width: calc(100% - 24px);
+  box-sizing: border-box;
+  padding: 12px 14px;
+  border: 1px solid #b3261e;
+  border-radius: 8px;
+  background: #fce8e6;
+  color: #7f1d1d;
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.22);
+  font: 600 13px/1.35 system-ui, sans-serif;
+  pointer-events: auto;
+  transform: translateX(-50%);
+}
+
+.route-failure-banner__text {
+  min-width: 0;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.route-failure-banner__close {
+  flex: 0 0 auto;
+  margin: -5px -5px 0 0;
+  padding: 0 3px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: 700 24px/1 system-ui, sans-serif;
+  cursor: pointer;
+}
+
+#end option.is-unreachable {
+  color: #c62828;
+}
+
+
+/* ---------------------------------------------------------------------
+   MAP · Leaflet attribution override
+   --------------------------------------------------------------------- */
+/* Hide any Leaflet attribution badge in the map's bottom-right corner. */
+#map .leaflet-control-attribution {
+  display: none !important;
+}
+
+
+
+
+/* LIVE GUIDANCE · Manoeuvre symbol and distance */
+.journey-guidance {
+  align-items: center;
+  gap: 14px;
+}
+
+.journey-direction-arrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 58px;
+  width: 58px;
+  height: 58px;
+  border-radius: 12px;
+  background: #e8f0fe;
+  color: #1558b0;
+  font-size: 42px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.journey-guidance__details {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.journey-guidance__distance {
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+
+/* Ensure the manoeuvre symbol and label remain visible on all layouts. */
+.journey-guidance .journey-direction-arrow {
+  display: inline-flex !important;
+}
+#journeyDirectionText {
+  display: block !important;
+}
+
+
+/* Route simulation controls */
+.journey-controls .demo-routing-button {
+  background: #E8F0FE;
+  color: #174EA6;
+  border: 1px solid #AECBFA;
+}
+.journey-controls .demo-routing-button:hover:not(:disabled) {
+  background: #D2E3FC;
+}
+
+
+/* The manoeuvre HUD was intentionally suppressed by older desktop/mobile
+   overrides. Restore it whenever the guidance script unhides the element. */
+body > #journeyControls.journey-controls #journeyGuidance:not([hidden]) {
+  display: flex !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+}
+#journeyControls #journeyGuidance .journey-direction-arrow {
+  display: inline-flex !important;
+  visibility: visible !important;
+}
+#journeyControls #journeyGuidance #journeyDirectionText {
+  display: block !important;
+  visibility: visible !important;
+}
+#journeyControls #journeyGuidance .journey-guidance__details,
+#journeyControls #journeyGuidance .journey-guidance__distance {
+  display: block !important;
+  visibility: visible !important;
+}
+
+
+/* Independent navigation HUD: separate from journey start/stop controls. */
+body > #journeyGuidance.navigation-guidance-display {
+  position: fixed !important;
+  z-index: 1600 !important;
+  top: max(14px, env(safe-area-inset-top)) !important;
+  left: 50% !important;
+  right: auto !important;
+  bottom: auto !important;
+  transform: translateX(-50%) !important;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 22px;
+  box-sizing: border-box;
+  width: min(680px, calc(100vw - 40px));
+  min-height: 112px;
+  margin: 0 !important;
+  padding: 18px 28px;
+  border: 1px solid rgba(50, 60, 70, 0.18);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.84);
+  color: #202124;
+  box-shadow: 0 5px 22px rgba(20, 30, 40, 0.18);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  text-align: center;
+  pointer-events: none;
+}
+body > #journeyGuidance.navigation-guidance-display[hidden] {
+  display: none !important;
+}
+#journeyGuidance.navigation-guidance-display .journey-direction-arrow {
+  flex: 0 0 76px;
+  width: 76px;
+  height: 76px;
+  border-radius: 14px;
+  font-size: 58px;
+}
+#journeyGuidance.navigation-guidance-display .journey-guidance__details {
+  align-items: center;
+  gap: 5px;
+}
+#journeyGuidance.navigation-guidance-display #journeyDirectionText {
+  display: block !important;
+  font-size: clamp(20px, 2.3vw, 30px);
+  font-weight: 750;
+  line-height: 1.15;
+}
+#journeyGuidance.navigation-guidance-display .journey-roundabout-graphic {
+  display: block;
+  flex: 0 1 160px;
+  width: min(160px, 24vw);
+  height: 118px;
+  overflow: visible;
+}
+#journeyGuidance.navigation-guidance-display .journey-roundabout-graphic[hidden] {
+  display: none !important;
+}
+.journey-roundabout-entry-path,
+.journey-roundabout-exit-path {
+  fill: none;
+  stroke: #18a058;
+  stroke-width: 6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.journey-roundabout-path {
+  fill: none;
+  stroke: #0878d1;
+  stroke-width: 6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.journey-roundabout-entry {
+  fill: #18a058;
+  stroke: #fff;
+  stroke-width: 2;
+}
+.journey-roundabout-exit {
+  fill: #0878d1;
+  stroke: #fff;
+  stroke-width: 2;
+}
+#journeyGuidance.navigation-guidance-display .journey-guidance__diagnostics {
+  display: block;
+  grid-column: 1 / -1;
+  margin-top: 4px;
+  font-size: 11px;
+  line-height: 1.25;
+  font-weight: 500;
+  opacity: 0.82;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+#journeyGuidance.navigation-guidance-display .journey-guidance__distance {
+  font-size: clamp(16px, 1.7vw, 21px);
+  font-weight: 700;
+}
+@media (max-width: 760px) {
+  body > #journeyGuidance.navigation-guidance-display {
+    top: max(8px, env(safe-area-inset-top)) !important;
+    width: calc(100vw - 20px);
+    height: 20vh;
+    min-height: 112px;
+    max-height: 20vh;
+    gap: 14px;
+    padding: 10px 14px;
+    border-radius: 13px;
+  }
+  #journeyGuidance.navigation-guidance-display .journey-direction-arrow {
+    flex-basis: min(22vw, 76px);
+    width: min(22vw, 76px);
+    height: min(22vw, 76px);
+    font-size: clamp(42px, 11vw, 58px);
+  }
+  #journeyGuidance.navigation-guidance-display .journey-roundabout-graphic {
+    flex-basis: min(30vw, 140px);
+    width: min(30vw, 140px);
+    height: 88px;
+  }
+  #journeyGuidance.navigation-guidance-display #journeyDirectionText {
+    font-size: clamp(18px, 5vw, 24px);
+  }
+  #journeyGuidance.navigation-guidance-display .journey-guidance__distance {
+    font-size: clamp(15px, 4vw, 19px);
+  }
+}
+
+/* Main navigation roundabout: full neutral network, selected route in blue. */
+#journeyGuidance.navigation-guidance-display .journey-roundabout-graphic {
+  display: block !important;
+  flex: 0 0 190px;
+  width: 190px;
+  height: 126px;
+  overflow: visible;
+}
+.journey-roundabout-base-ring,
+.journey-roundabout-arms {
+  fill: none;
+  stroke: #8b9299;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: .8;
+}
+.journey-roundabout-selected {
+  fill: none;
+  stroke: #0878d1;
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.journey-roundabout-center {
+  fill: rgba(255,255,255,.82);
+  stroke: #aeb4ba;
+  stroke-width: 1.5;
+}
+@media (max-width:760px) {
+  #journeyGuidance.navigation-guidance-display .journey-roundabout-graphic {
+    flex: 0 0 min(36vw,180px);
+    width: min(36vw,180px);
+    height: 20vh;
+    max-height: 118px;
+  }
+}
+/* Corrected maneuver visual slot: the roundabout network occupies the arrow position. */
+#journeyGuidance .journey-maneuver-visual {
+  position: relative !important;
+  display: block !important;
+  flex: 0 0 190px !important;
+  width: 190px !important;
+  height: 126px !important;
+}
+#journeyGuidance .journey-maneuver-visual #journeyDirectionArrow[hidden] {
+  display: none !important;
+}
+#journeyGuidance .journey-maneuver-visual #journeyRoundaboutGraphic {
+  position: absolute !important;
+  inset: 0 !important;
+  display: block !important;
+  width: 190px !important;
+  height: 126px !important;
+  max-width: none !important;
+}
+#journeyGuidance .journey-maneuver-visual #journeyRoundaboutGraphic[hidden] {
+  display: none !important;
+}
+#journeyGuidance .journey-maneuver-visual #journeyDirectionArrow:not([hidden]) {
+  display: inline-flex !important;
+}
+@media (max-width:760px) {
+  #journeyGuidance .journey-maneuver-visual {
+    flex-basis: min(36vw,180px) !important;
+    width: min(36vw,180px) !important;
+    height: 20vh !important;
+    max-height: 118px !important;
+  }
+  #journeyGuidance .journey-maneuver-visual #journeyRoundaboutGraphic {
+    width: 100% !important;
+    height: 100% !important;
+  }
+}
+/* Final visibility safeguards for the independent navigation HUD. */
+#journeyGuidance:not([hidden]) {
+  display: flex !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+}
+#journeyGuidance .journey-maneuver-visual {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex: 0 0 190px !important;
+  width: 190px !important;
+  min-width: 0 !important;
+  height: 126px !important;
+}
+#journeyGuidance .journey-maneuver-visual #journeyDirectionArrow:not([hidden]) {
+  display: inline-flex !important;
+  visibility: visible !important;
+}
+#journeyGuidance .journey-maneuver-visual #journeyDirectionArrow[hidden],
+#journeyGuidance .journey-maneuver-visual #journeyRoundaboutGraphic[hidden] {
+  display: none !important;
+}
+#journeyGuidance .journey-maneuver-visual #journeyRoundaboutGraphic:not([hidden]) {
+  display: block !important;
+  visibility: visible !important;
+}
+#journeyGuidance .journey-guidance__details,
+#journeyGuidance #journeyDirectionText,
+#journeyGuidance #journeyDirectionDistance,
+#journeyGuidance #journeyGuidanceDiagnostics {
+  visibility: visible !important;
+}
+@media (max-width:760px) {
+  #journeyGuidance .journey-maneuver-visual {
+    flex-basis: min(36vw,180px) !important;
+    width: min(36vw,180px) !important;
+    height: 17vh !important;
+    max-height: 118px !important;
+  }
+}
+
+/* Allow selecting and copying diagnostic text, including on touch screens. */
+#navigationDiagnosticsReport,
+#navigationDiagnosticsReport * {
+  -webkit-user-select: text !important;
+  user-select: text !important;
+}
+#navigationDiagnosticsText {
+  cursor: text;
+  -webkit-touch-callout: default;
+  touch-action: pan-y;
+}
+
+/* Navigation HUD: permanently separate road-turn and roundabout display slots. */
+#journeyGuidance.navigation-guidance-display {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: stretch !important;
+  justify-content: center !important;
+  gap: 14px !important;
+  width: min(760px, calc(100vw - 32px)) !important;
+  padding: 12px 16px !important;
+}
+#journeyGuidance .journey-turn-slot {
+  display: flex !important;
+  flex: 1 1 0 !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  min-width: 0 !important;
+  min-height: 112px !important;
+  box-sizing: border-box !important;
+  padding: 8px 10px !important;
+  border: 2px solid rgba(55,65,75,.58) !important;
+  border-radius: 12px !important;
+  background: rgba(255,255,255,.48) !important;
+  gap: 5px !important;
+}
+#journeyGuidance .journey-turn-slot__heading {
+  display: block !important;
+  align-self: stretch !important;
+  text-align: center !important;
+  color: #4b5560 !important;
+  font-size: 11px !important;
+  font-weight: 800 !important;
+  letter-spacing: .06em !important;
+  text-transform: uppercase !important;
+}
+#journeyGuidance .journey-turn-slot__content {
+  display: flex !important;
+  flex: 1 1 auto !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 12px !important;
+  min-width: 0 !important;
+}
+#journeyGuidance #journeyArrowSlot .journey-direction-arrow {
+  display: inline-flex !important;
+  flex: 0 0 66px !important;
+  width: 66px !important;
+  height: 66px !important;
+}
+#journeyGuidance #journeyArrowSlot .journey-guidance__details {
+  display: flex !important;
+  align-items: flex-start !important;
+  min-width: 0 !important;
+  text-align: left !important;
+}
+#journeyGuidance #journeyArrowSlot #journeyDirectionText {
+  font-size: clamp(15px, 1.8vw, 22px) !important;
+  text-align: left !important;
+}
+#journeyGuidance #journeyRoundaboutSlot {
+  position: relative !important;
+}
+#journeyGuidance #journeyRoundaboutSlot .journey-roundabout-graphic {
+  display: block !important;
+  flex: 0 1 190px !important;
+  width: min(190px, 100%) !important;
+  height: 112px !important;
+}
+#journeyGuidance #journeyRoundaboutSlot .journey-roundabout-graphic[hidden] {
+  display: none !important;
+}
+#journeyGuidance .journey-turn-slot__status {
+  display: block !important;
+  max-width: 100%;
+  color: #59616a;
+  font-size: 13px;
+  font-weight: 650;
+  text-align: center;
+}
+#journeyGuidance .journey-turn-slot__status[hidden] {
+  display: none !important;
+}
+@media(max-width:760px) {
+  #journeyGuidance.navigation-guidance-display {
+    width: calc(100vw - 16px) !important;
+    height: 20vh !important;
+    min-height: 130px !important;
+    max-height: 20vh !important;
+    gap: 7px !important;
+    padding: 7px !important;
+  }
+  #journeyGuidance .journey-turn-slot {
+    min-height: 0 !important;
+    padding: 5px !important;
+    border-width: 1.5px !important;
+    border-radius: 9px !important;
+  }
+  #journeyGuidance .journey-turn-slot__heading {
+    font-size: 9px !important;
+  }
+  #journeyGuidance #journeyArrowSlot .journey-turn-slot__content {
+    flex-direction: column !important;
+    gap: 3px !important;
+  }
+  #journeyGuidance #journeyArrowSlot .journey-direction-arrow {
+    flex-basis: min(12vw,50px) !important;
+    width: min(12vw,50px) !important;
+    height: min(12vw,50px) !important;
+    font-size: clamp(30px,8vw,42px) !important;
+  }
+  #journeyGuidance #journeyArrowSlot .journey-guidance__details {
+    align-items: center !important;
+    text-align: center !important;
+  }
+  #journeyGuidance #journeyArrowSlot #journeyDirectionText {
+    font-size: clamp(11px,3vw,15px) !important;
+    text-align: center !important;
+  }
+  #journeyGuidance #journeyArrowSlot .journey-guidance__distance {
+    font-size: 11px !important;
+  }
+  #journeyGuidance #journeyRoundaboutSlot .journey-roundabout-graphic {
+    width: 100% !important;
+    height: 12vh !important;
+    max-height: 94px !important;
+  }
+  #journeyGuidance .journey-turn-slot__status {
+    font-size: 10px !important;
+  }
+}
+
+
+/* Final navigation HUD layout: two aligned, independently bordered manoeuvre slots. */
+body > #journeyGuidance.navigation-guidance-display:not([hidden]) {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
+  align-items: stretch !important;
+  justify-content: stretch !important;
+  gap: 12px !important;
+  width: min(760px, calc(100vw - 32px)) !important;
+  min-height: 0 !important;
+  padding: 12px !important;
+}
+#journeyGuidance .journey-turn-slot {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  min-width: 0 !important;
+  min-height: 104px !important;
+  padding: 8px !important;
+  border: 2px solid rgba(55,65,75,.58) !important;
+  border-radius: 10px !important;
+  background: rgba(255,255,255,.52) !important;
+  overflow: hidden;
+}
+#journeyGuidance .journey-turn-slot__heading {
+  display: block !important;
+  font-size: 11px !important;
+  font-weight: 800 !important;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+#journeyGuidance #journeyArrowSlot .journey-turn-slot__content {
+  display: flex !important;
+  flex: 1 1 auto;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 10px;
+}
+#journeyGuidance #journeyArrowSlot .journey-direction-arrow {
+  display: inline-flex !important;
+  flex: 0 0 62px !important;
+  width: 62px !important;
+  height: 62px !important;
+}
+#journeyGuidance #journeyArrowSlot .journey-guidance__details {
+  display: flex !important;
+  min-width: 0;
+  flex-direction: column;
+  align-items: flex-start !important;
+}
+#journeyGuidance #journeyRoundaboutSlot .journey-roundabout-graphic:not([hidden]) {
+  display: block !important;
+  flex: 0 1 180px !important;
+  width: min(180px, 100%) !important;
+  height: 112px !important;
+  max-width: 100% !important;
+  overflow: visible !important;
+}
+#journeyGuidance #journeyRoundaboutSlot .journey-roundabout-graphic[hidden] {
+  display: none !important;
+}
+#journeyGuidance .journey-roundabout-base-ring,
+#journeyGuidance .journey-roundabout-arms {
+  fill: none !important;
+  stroke: #89929b !important;
+  stroke-width: 3.2 !important;
+  stroke-linecap: round !important;
+  stroke-linejoin: round !important;
+}
+#journeyGuidance .journey-roundabout-selected {
+  fill: none !important;
+  stroke: #0878d1 !important;
+  stroke-width: 5.5 !important;
+  stroke-linecap: round !important;
+  stroke-linejoin: round !important;
+}
+#journeyGuidance .journey-roundabout-center {
+  fill: rgba(255,255,255,.85) !important;
+  stroke: #89929b !important;
+}
+@media (max-width:760px) {
+  body > #journeyGuidance.navigation-guidance-display:not([hidden]) {
+    width: calc(100vw - 16px) !important;
+    height: 20vh !important;
+    min-height: 112px !important;
+    max-height: 20vh !important;
+    gap: 6px !important;
+    padding: 6px !important;
+  }
+  #journeyGuidance .journey-turn-slot {
+    min-height: 0 !important;
+    padding: 4px !important;
+    border-width: 1.5px !important;
+  }
+  #journeyGuidance .journey-turn-slot__heading { font-size: 9px !important; }
+  #journeyGuidance #journeyArrowSlot .journey-turn-slot__content {
+    flex-direction: column !important;
+    gap: 2px !important;
+  }
+  #journeyGuidance #journeyArrowSlot .journey-direction-arrow {
+    flex-basis: min(12vw,46px) !important;
+    width: min(12vw,46px) !important;
+    height: min(12vw,46px) !important;
+    font-size: clamp(28px,7vw,38px) !important;
+  }
+  #journeyGuidance #journeyArrowSlot .journey-guidance__details {
+    align-items: center !important;
+    text-align: center !important;
+  }
+  #journeyGuidance #journeyArrowSlot #journeyDirectionText {
+    font-size: clamp(10px,2.8vw,14px) !important;
+    text-align: center !important;
+  }
+  #journeyGuidance #journeyArrowSlot .journey-guidance__distance { font-size: 10px !important; }
+  #journeyGuidance #journeyRoundaboutSlot .journey-roundabout-graphic:not([hidden]) {
+    width: 100% !important;
+    height: 12vh !important;
+    max-height: 88px !important;
+  }
+}
+
+
+/* The roundabout slot must show its own graphic whenever roundabout guidance is active. */
+#journeyGuidance #journeyRoundaboutSlot #journeyRoundaboutGraphic:not([hidden]) {
+  display: block !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+  width: min(190px, 100%) !important;
+  height: 112px !important;
+  flex: 0 1 190px !important;
+}
+#journeyGuidance #journeyRoundaboutSlot #journeyRoundaboutGraphic[hidden] {
+  display: none !important;
+}
+#journeyGuidance #journeyRoundaboutSlot .journey-roundabout-base-ring,
+#journeyGuidance #journeyRoundaboutSlot .journey-roundabout-arms {
+  fill: none !important;
+  stroke: #8b9299 !important;
+  stroke-width: 3.2 !important;
+  stroke-linecap: round !important;
+  stroke-linejoin: round !important;
+}
+#journeyGuidance #journeyRoundaboutSlot .journey-roundabout-selected {
+  fill: none !important;
+  stroke: #0878d1 !important;
+  stroke-width: 5.5 !important;
+  stroke-linecap: round !important;
+  stroke-linejoin: round !important;
+}
+@media(max-width:760px) {
+  #journeyGuidance #journeyRoundaboutSlot #journeyRoundaboutGraphic:not([hidden]) {
+    width: 100% !important;
+    height: min(12vh, 88px) !important;
+    max-height: 88px !important;
+  }
+}
+
+
+/* Ensure the dedicated roundabout slot and SVG are rendered when active. */
+#journeyRoundaboutSlot { display:flex !important; flex-direction:column !important; align-items:center !important; justify-content:center !important; min-width:0 !important; }
+#journeyRoundaboutSlot #journeyRoundaboutGraphic:not([hidden]) {
+  display:block !important;
+  visibility:visible !important;
+  opacity:1 !important;
+  width:100% !important;
+  max-width:190px !important;
+  height:112px !important;
+  min-height:96px !important;
+  overflow:visible !important;
+}
+#journeyRoundaboutSlot #journeyRoundaboutBaseRing,
+#journeyRoundaboutSlot #journeyRoundaboutArms {
+  fill:none !important; stroke:#89929b !important; stroke-width:3.2 !important;
+  stroke-linecap:round !important; stroke-linejoin:round !important;
+}
+#journeyRoundaboutSlot .journey-roundabout-selected {
+  fill:none !important; stroke:#0878d1 !important; stroke-width:5.5 !important;
+  stroke-linecap:round !important; stroke-linejoin:round !important;
+}
+
+
+/* Two independent navigation displays: road turn and next roundabout. */
+body > #journeyGuidance.navigation-turn-display,
+body > #journeyRoundaboutGuidance.navigation-roundabout-display {
+  position: fixed !important;
+  z-index: 1600 !important;
+  top: max(14px, env(safe-area-inset-top)) !important;
+  bottom: auto !important;
+  transform: none !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  box-sizing: border-box !important;
+  width: min(360px, calc(50vw - 24px)) !important;
+  min-height: 118px !important;
+  margin: 0 !important;
+  padding: 10px !important;
+  border: 1px solid rgba(50,60,70,.2) !important;
+  border-radius: 14px !important;
+  background: rgba(255,255,255,.86) !important;
+  color: #202124 !important;
+  box-shadow: 0 5px 22px rgba(20,30,40,.18) !important;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  pointer-events: none !important;
+}
+body > #journeyGuidance.navigation-turn-display { left: max(12px, calc(50% - 372px)) !important; right: auto !important; }
+body > #journeyRoundaboutGuidance.navigation-roundabout-display { right: max(12px, calc(50% - 372px)) !important; left: auto !important; }
+body > #journeyGuidance.navigation-turn-display[hidden],
+body > #journeyRoundaboutGuidance.navigation-roundabout-display[hidden] { display:none !important; }
+#journeyGuidance .journey-turn-slot,
+#journeyRoundaboutGuidance .journey-turn-slot {
+  display:flex !important; flex-direction:column !important; align-items:center !important;
+  justify-content:center !important; width:100% !important; min-width:0 !important;
+  min-height:96px !important; padding:8px !important; border:2px solid rgba(55,65,75,.5) !important;
+  border-radius:10px !important; background:rgba(255,255,255,.4) !important; box-sizing:border-box !important;
+}
+#journeyGuidance .journey-turn-slot__heading,
+#journeyRoundaboutGuidance .journey-turn-slot__heading {
+  display:block !important; font-size:11px !important; font-weight:800 !important;
+  letter-spacing:.06em; text-transform:uppercase; text-align:center;
+}
+#journeyGuidance .journey-turn-slot__content { display:flex !important; align-items:center !important; justify-content:center !important; gap:10px; }
+#journeyGuidance .journey-direction-arrow { display:inline-flex !important; flex:0 0 64px !important; width:64px !important; height:64px !important; }
+#journeyGuidance .journey-guidance__details { display:flex !important; flex-direction:column; align-items:flex-start !important; min-width:0; }
+#journeyGuidance #journeyDirectionText { display:block !important; font-size:clamp(16px,2vw,23px) !important; font-weight:750; }
+#journeyGuidance .journey-guidance__distance { font-size:16px !important; font-weight:700; }
+#journeyRoundaboutGuidance #journeyRoundaboutGraphic:not([hidden]) {
+  display:block !important; visibility:visible !important; opacity:1 !important;
+  width:100% !important; max-width:190px !important; height:112px !important; min-height:96px !important;
+}
+#journeyRoundaboutGuidance #journeyRoundaboutGraphic[hidden] { display:none !important; }
+#journeyRoundaboutGuidance .journey-roundabout-base-ring,
+#journeyRoundaboutGuidance .journey-roundabout-arms { fill:none !important; stroke:#89929b !important; stroke-width:3.2 !important; stroke-linecap:round !important; stroke-linejoin:round !important; }
+#journeyRoundaboutGuidance .journey-roundabout-selected { fill:none !important; stroke:#0878d1 !important; stroke-width:5.5 !important; stroke-linecap:round !important; stroke-linejoin:round !important; }
+@media(max-width:760px) {
+  body > #journeyGuidance.navigation-turn-display,
+  body > #journeyRoundaboutGuidance.navigation-roundabout-display {
+    top:max(8px,env(safe-area-inset-top)) !important;
+    width:calc(50vw - 12px) !important; min-height:112px !important; max-height:20vh !important;
+    height:20vh !important; padding:5px !important; border-radius:10px !important;
+  }
+  body > #journeyGuidance.navigation-turn-display { left:6px !important; }
+  body > #journeyRoundaboutGuidance.navigation-roundabout-display { right:6px !important; }
+  #journeyGuidance .journey-turn-slot,
+  #journeyRoundaboutGuidance .journey-turn-slot { min-height:0 !important; padding:4px !important; }
+  #journeyGuidance .journey-turn-slot__content { flex-direction:column !important; gap:2px !important; }
+  #journeyGuidance .journey-direction-arrow { flex-basis:44px !important; width:44px !important; height:44px !important; font-size:34px !important; }
+  #journeyGuidance #journeyDirectionText { font-size:clamp(10px,2.8vw,14px) !important; text-align:center !important; }
+  #journeyGuidance .journey-guidance__details { align-items:center !important; text-align:center !important; }
+  #journeyRoundaboutGuidance #journeyRoundaboutGraphic:not([hidden]) { height:12vh !important; min-height:72px !important; max-height:88px !important; }
+}
+
+
+/* Dedicated roundabout panel: render SVG independently of the road-turn panel. */
+#journeyRoundaboutGuidance:not([hidden]) {
+  display:flex !important;
+  visibility:visible !important;
+  opacity:1 !important;
+}
+#journeyRoundaboutGuidance #journeyRoundaboutSlot {
+  display:flex !important;
+  flex:1 1 auto !important;
+  width:100% !important;
+  min-width:0 !important;
+  min-height:0 !important;
+  flex-direction:column !important;
+  align-items:center !important;
+  justify-content:center !important;
+}
+#journeyRoundaboutGuidance #journeyRoundaboutGraphic:not([hidden]) {
+  display:block !important;
+  visibility:visible !important;
+  opacity:1 !important;
+  width:100% !important;
+  height:100px !important;
+  min-height:90px !important;
+  max-width:100% !important;
+  overflow:visible !important;
+}
+#journeyRoundaboutGuidance #journeyRoundaboutRenderedGeometry {
+  display:inline !important;
+  visibility:visible !important;
+}
+#journeyRoundaboutGuidance #journeyRoundaboutRenderedGeometry polyline {
+  display:inline !important;
+  fill:none !important;
+}
+
+
+/* Compact independent roundabout geometry window, fixed to the lower-left. */
+body > #journeyRoundaboutGuidance.navigation-roundabout-display {
+  position:fixed !important;
+  left:50% !important;
+  top:max(8px,env(safe-area-inset-top)) !important;
+  bottom:auto !important;
+  right:auto !important;
+  transform:none !important;
+  width:100px !important;
+  height:100px !important;
+  min-width:100px !important;
+  min-height:100px !important;
+  max-width:100px !important;
+  max-height:100px !important;
+  padding:0 !important;
+  margin:0 !important;
+  display:flex !important;
+  align-items:center !important;
+  justify-content:center !important;
+  z-index:1800 !important;
+  box-sizing:border-box !important;
+  border:1px solid rgba(40,50,60,.5) !important;
+  border-radius:8px !important;
+  background:rgba(255,255,255,.88) !important;
+  box-shadow:0 2px 10px rgba(0,0,0,.25) !important;
+  backdrop-filter:blur(5px);
+  -webkit-backdrop-filter:blur(5px);
+  pointer-events:none !important;
+}
+body > #journeyRoundaboutGuidance.navigation-roundabout-display[hidden] { display:none !important; }
+#journeyRoundaboutGuidance #journeyRoundaboutSlot {
+  display:flex !important;
+  width:100px !important;
+  height:100px !important;
+  min-width:100px !important;
+  min-height:100px !important;
+  max-width:100px !important;
+  max-height:100px !important;
+  padding:0 !important;
+  margin:0 !important;
+  border:0 !important;
+  background:transparent !important;
+  align-items:center !important;
+  justify-content:center !important;
+  overflow:hidden !important;
+}
+#journeyRoundaboutGuidance .journey-turn-slot__heading,
+#journeyRoundaboutGuidance .journey-turn-slot__status { display:none !important; }
+#journeyRoundaboutGuidance #journeyRoundaboutGraphic:not([hidden]) {
+  display:block !important;
+  visibility:visible !important;
+  opacity:1 !important;
+  width:100px !important;
+  height:100px !important;
+  min-width:100px !important;
+  min-height:100px !important;
+  max-width:100px !important;
+  max-height:100px !important;
+  overflow:hidden !important;
+}
+@media(max-width:760px) {
+  body > #journeyRoundaboutGuidance.navigation-roundabout-display {
+    width:100px !important; height:100px !important;
+    min-width:100px !important; min-height:100px !important;
+    left:50% !important;
+    top:max(6px,env(safe-area-inset-top)) !important;
+    bottom:auto !important;
+    top:auto !important; right:auto !important;
+  }
+}
+
+
+
+/* Unified navigation HUD: centred at the top of the screen. */
+/* Unified navigation HUD: 100x100 manoeuvre image beside live instruction. */
+body > #journeyGuidance.navigation-guidance-display:not([hidden]) {
+  position:fixed !important;
+  left:max(8px,env(safe-area-inset-left)) !important;
+  bottom:max(8px,env(safe-area-inset-bottom)) !important;
+  top:auto !important;
+  right:auto !important;
+  transform:translateX(-50%) !important;
+  display:flex !important;
+  flex-direction:row !important;
+  align-items:center !important;
+  justify-content:flex-start !important;
+  gap:12px !important;
+  width:auto !important;
+  min-width:0 !important;
+  max-width:min(440px,calc(100vw - 16px)) !important;
+  height:100px !important;
+  min-height:100px !important;
+  max-height:100px !important;
+  margin:0 !important;
+  padding:6px 14px 6px 6px !important;
+  box-sizing:border-box !important;
+  border:1px solid rgba(40,50,60,.5) !important;
+  border-radius:10px !important;
+  background:rgba(255,255,255,.92) !important;
+  box-shadow:0 2px 10px rgba(0,0,0,.25) !important;
+  z-index:1800 !important;
+  pointer-events:none !important;
+}
+body > #journeyGuidance.navigation-guidance-display[hidden] { display:none !important; }
+#journeyGuidance #journeyArrowSlot {
+  display:flex !important;
+  flex:0 0 100px !important;
+  width:100px !important;
+  height:100px !important;
+  min-width:100px !important;
+  min-height:100px !important;
+  max-width:100px !important;
+  max-height:100px !important;
+  margin:0 !important;
+  padding:0 !important;
+  border:0 !important;
+  border-radius:0 !important;
+  background:transparent !important;
+  align-items:center !important;
+  justify-content:center !important;
+  overflow:hidden !important;
+}
+#journeyGuidance #journeyDirectionArrow {
+  display:inline-flex !important;
+  flex:0 0 100px !important;
+  width:100px !important;
+  height:100px !important;
+  align-items:center !important;
+  justify-content:center !important;
+  font-size:76px !important;
+  line-height:1 !important;
+  font-weight:800 !important;
+}
+#journeyGuidance #journeyRoundaboutGraphic:not([hidden]) {
+  display:block !important;
+  flex:0 0 100px !important;
+  width:100px !important;
+  height:100px !important;
+  min-width:100px !important;
+  min-height:100px !important;
+  max-width:100px !important;
+  max-height:100px !important;
+  visibility:visible !important;
+  opacity:1 !important;
+  overflow:hidden !important;
+}
+#journeyGuidance #journeyRoundaboutGraphic[hidden],
+#journeyGuidance #journeyDirectionArrow[hidden] { display:none !important; }
+#journeyGuidance > .journey-guidance__details {
+  display:flex !important;
+  flex:1 1 auto !important;
+  min-width:0 !important;
+  flex-direction:column !important;
+  align-items:flex-start !important;
+  justify-content:center !important;
+  gap:5px !important;
+  text-align:left !important;
+}
+#journeyGuidance #journeyDirectionText {
+  display:block !important;
+  font-size:clamp(16px,2vw,23px) !important;
+  font-weight:750 !important;
+  line-height:1.15 !important;
+  text-align:left !important;
+}
+#journeyGuidance #journeyDirectionDistance {
+  display:block !important;
+  font-size:18px !important;
+  font-weight:750 !important;
+  line-height:1.1 !important;
+  font-variant-numeric:tabular-nums !important;
+}
+@media(max-width:760px) {
+  body > #journeyGuidance.navigation-guidance-display:not([hidden]) {
+    left:max(6px,env(safe-area-inset-left)) !important;
+    bottom:max(6px,env(safe-area-inset-bottom)) !important;
+    width:min(310px,calc(100vw - 12px)) !important;
+    max-width:calc(100vw - 12px) !important;
+    height:100px !important;
+    min-height:100px !important;
+    max-height:100px !important;
+    gap:7px !important;
+    padding:3px 8px 3px 3px !important;
+  }
+  #journeyGuidance #journeyArrowSlot,
+  #journeyGuidance #journeyDirectionArrow,
+  #journeyGuidance #journeyRoundaboutGraphic:not([hidden]) {
+    flex-basis:100px !important;
+    width:100px !important;
+    height:100px !important;
+    min-width:100px !important;
+    min-height:100px !important;
+  }
+  #journeyGuidance #journeyDirectionArrow { font-size:70px !important; }
+  #journeyGuidance #journeyDirectionText { font-size:clamp(14px,4vw,19px) !important; }
+  #journeyGuidance #journeyDirectionDistance { font-size:15px !important; }
+}
+
+
+/* Final position override: centred at the top on desktop and mobile.
+   This intentionally follows legacy bottom-left HUD rules. */
+body > #journeyGuidance.navigation-guidance-display:not([hidden]),
+#journeyGuidance.navigation-guidance-display:not([hidden]) {
+  position:fixed !important;
+  top:max(10px,env(safe-area-inset-top)) !important;
+  left:50% !important;
+  right:auto !important;
+  bottom:auto !important;
+  margin-left:0 !important;
+  margin-right:0 !important;
+  transform:translateX(-50%) !important;
+}
+@media (max-width:760px) {
+  body > #journeyGuidance.navigation-guidance-display:not([hidden]),
+  #journeyGuidance.navigation-guidance-display:not([hidden]) {
+    top:max(8px,env(safe-area-inset-top)) !important;
+    left:50% !important;
+    right:auto !important;
+    bottom:auto !important;
+    transform:translateX(-50%) !important;
+  }
+}
+
+
+/* Final single-image slot: arrow and roundabout occupy the exact same 100px
+   square. Hidden state always wins, preventing stacked/duplicate visuals. */
+#journeyGuidance #journeyArrowSlot {
+  position:relative !important;
+  display:block !important;
+  flex:0 0 100px !important;
+  width:100px !important;
+  min-width:100px !important;
+  max-width:100px !important;
+  height:100px !important;
+  min-height:100px !important;
+  max-height:100px !important;
+  overflow:hidden !important;
+}
+#journeyGuidance #journeyDirectionArrow:not([hidden]),
+#journeyGuidance #journeyRoundaboutGraphic:not([hidden]) {
+  position:absolute !important;
+  inset:0 !important;
+  display:flex !important;
+  width:100px !important;
+  min-width:100px !important;
+  max-width:100px !important;
+  height:100px !important;
+  min-height:100px !important;
+  max-height:100px !important;
+  margin:0 !important;
+}
+#journeyGuidance #journeyRoundaboutGraphic:not([hidden]) {
+  display:block !important;
+}
+#journeyGuidance #journeyDirectionArrow[hidden],
+#journeyGuidance #journeyRoundaboutGraphic[hidden] {
+  display:none !important;
+  visibility:hidden !important;
+}
+
+
+/* Fixed-size unified navigation HUD: identical footprint for every instruction. */
+body > #journeyGuidance.navigation-guidance-display:not([hidden]),
+#journeyGuidance.navigation-guidance-display:not([hidden]) {
+  box-sizing:border-box !important;
+  width:300px !important;
+  min-width:300px !important;
+  max-width:300px !important;
+  height:100px !important;
+  min-height:100px !important;
+  max-height:100px !important;
+  flex:0 0 300px !important;
+  gap:8px !important;
+  padding:0 8px 0 0 !important;
+  overflow:hidden !important;
+}
+#journeyGuidance #journeyArrowSlot {
+  flex:0 0 100px !important;
+  width:100px !important;
+  min-width:100px !important;
+  max-width:100px !important;
+  height:100px !important;
+  min-height:100px !important;
+  max-height:100px !important;
+}
+#journeyGuidance > .journey-guidance__details {
+  flex:1 1 0 !important;
+  width:0 !important;
+  min-width:0 !important;
+  height:100% !important;
+  overflow:hidden !important;
+}
+@media(max-width:760px) {
+  body > #journeyGuidance.navigation-guidance-display:not([hidden]),
+  #journeyGuidance.navigation-guidance-display:not([hidden]) {
+    width:300px !important;
+    min-width:300px !important;
+    max-width:300px !important;
+    height:100px !important;
+    min-height:100px !important;
+    max-height:100px !important;
+    flex:0 0 300px !important;
+    gap:8px !important;
+    padding:0 8px 0 0 !important;
+  }
+}
+
+/* Match the junction image frame to the main navigation HUD border. */
+#journeyGuidance .journey-roundabout-graphic:not([hidden]) {
+  box-sizing: border-box !important;
+  border: 1px solid rgba(50,60,70,.2) !important;
+  border-radius: 10px !important;
+}
+
+
+/* Mobile navigation HUD: 150 px image beside a 250 px text column. */
+body > #journeyGuidance.navigation-guidance-display:not([hidden]) {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: stretch !important;
+  justify-content: flex-start !important;
+  gap: 0 !important;
+  box-sizing: border-box !important;
+  width: min(400px, calc(100vw - 16px)) !important;
+  min-width: 0 !important;
+  max-width: 400px !important;
+  height: 150px !important;
+  min-height: 150px !important;
+  max-height: 150px !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  border: 3px solid #59616a !important;
+  border-radius: 12px !important;
+}
+#journeyGuidance #journeyArrowSlot {
+  display: flex !important;
+  flex: 0 0 150px !important;
+  width: 150px !important;
+  min-width: 150px !important;
+  max-width: 150px !important;
+  height: 150px !important;
+  min-height: 150px !important;
+  max-height: 150px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border: 0 !important;
+  border-right: 3px solid #59616a !important;
+  border-radius: 0 !important;
+  background: #fff !important;
+  overflow: hidden !important;
+}
+#journeyGuidance #journeyRoundaboutGraphic:not([hidden]) {
+  display: block !important;
+  flex: 0 0 150px !important;
+  width: 150px !important;
+  min-width: 150px !important;
+  max-width: 150px !important;
+  height: 150px !important;
+  min-height: 150px !important;
+  max-height: 150px !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  overflow: hidden !important;
+}
+#journeyGuidance > .journey-guidance__details {
+  display: grid !important;
+  flex: 1 1 250px !important;
+  grid-template-rows: minmax(0, 1fr) minmax(0, 1fr) !important;
+  align-items: stretch !important;
+  justify-content: stretch !important;
+  width: 250px !important;
+  min-width: 0 !important;
+  height: 150px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  gap: 0 !important;
+  overflow: hidden !important;
+  color: #202124 !important;
+  text-align: center !important;
+}
+#journeyGuidance #journeyDirectionText {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  padding: 4px !important;
+  color: #202124 !important;
+  font-size: 32px !important;
+  font-weight: 800 !important;
+  line-height: 1.05 !important;
+  text-align: center !important;
+  overflow-wrap: anywhere !important;
+}
+#journeyGuidance #journeyDirectionDistance {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  padding: 4px !important;
+  color: #202124 !important;
+  font-size: 32px !important;
+  font-weight: 800 !important;
+  line-height: 1.05 !important;
+  font-variant-numeric: tabular-nums !important;
+  text-align: center !important;
+}
+@media (max-width: 416px) {
+  body > #journeyGuidance.navigation-guidance-display:not([hidden]) {
+    width: calc(100vw - 16px) !important;
+  }
+  #journeyGuidance #journeyArrowSlot,
+  #journeyGuidance #journeyRoundaboutGraphic:not([hidden]) {
+    flex-basis: 150px !important;
+    width: 150px !important;
+    min-width: 150px !important;
+    max-width: 150px !important;
+  }
+  #journeyGuidance > .journey-guidance__details {
+    flex-basis: 0 !important;
+    width: auto !important;
+  }
+  #journeyGuidance #journeyDirectionText,
+  #journeyGuidance #journeyDirectionDistance {
+    font-size: clamp(20px, 7.5vw, 32px) !important;
+  }
+}
+
+
+/* Explicitly centre both text rows on both axes within their 75px cells. */
+body > #journeyGuidance.navigation-guidance-display:not([hidden]) > .journey-guidance__details {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  justify-content: stretch !important;
+  height: 144px !important;
+  min-height: 144px !important;
+  max-height: 144px !important;
+}
+body > #journeyGuidance.navigation-guidance-display:not([hidden]) #journeyDirectionText,
+body > #journeyGuidance.navigation-guidance-display:not([hidden]) #journeyDirectionDistance {
+  display: flex !important;
+  flex: 1 1 50% !important;
+  align-self: stretch !important;
+  box-sizing: border-box !important;
+  width: 100% !important;
+  height: 72px !important;
+  min-height: 72px !important;
+  max-height: 72px !important;
+  margin: 0 !important;
+  padding: 4px !important;
+  align-items: center !important;
+  justify-content: center !important;
+  text-align: center !important;
+}
+
+
+/* Light neutral canvas for the junction diagram and the HUD text column. */
+#journeyGuidance #journeyRoundaboutGraphic:not([hidden]) {
+  background-color: #e6edf2 !important;
+}
+#journeyGuidance > .journey-guidance__details {
+  background-color: #e6edf2 !important;
+}
+#journeyGuidance #journeyArrowSlot {
+  background-color: #e6edf2 !important;
+}
+
+
+/* UK Highway Code-style speed limit sign, positioned in the map's bottom-left corner. */
+.leaflet-control.laar-speed-limit-sign {
+  width: 100px;
+  height: 100px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 10px solid #d71920;
+  border-radius: 50%;
+  background: #fff;
+  color: #111;
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 48px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -1px;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 35%);
+  user-select: none;
+  pointer-events: none;
+}
+
+.leaflet-control.laar-speed-limit-sign[hidden] {
+  display: none !important;
+}
+
+
+/* Language selector and bidirectional interface support. */
+.site-header__title-row {
+  display:flex;
+  align-items:flex-start;
+  justify-content:space-between;
+  gap:12px;
+}
+.site-header__title-row h1 { min-width:0; }
+.language-picker {
+  display:flex !important;
+  flex-direction:column;
+  flex:0 0 auto;
+  gap:3px;
+  margin:0 !important;
+  color:var(--text-secondary);
+  font-size:11px !important;
+  font-weight:700;
+}
+.language-picker select {
+  width:auto !important;
+  min-width:86px;
+  min-height:34px !important;
+  margin:0 !important;
+  padding:5px 24px 5px 8px !important;
+  font-size:12px;
+}
+html[dir="rtl"] body { direction:rtl; }
+body.locale-rtl > aside {
+  direction:rtl;
+  text-align:right;
+  border-right:0;
+  border-left:1px solid var(--border-color);
+  box-shadow:-4px 0 18px rgba(21,43,66,.05);
+}
+body.locale-rtl .site-header__title-row { flex-direction:row-reverse; }
+body.locale-rtl .language-picker { text-align:right; }
+body.locale-rtl .radio-options,
+body.locale-rtl .destination-filter-bar,
+body.locale-rtl .contractor-filter-heading,
+body.locale-rtl .journey-actions {
+  direction:rtl;
+}
+body.locale-rtl input,
+body.locale-rtl select,
+body.locale-rtl textarea {
+  direction:rtl;
+  text-align:right;
+}
+body.locale-rtl #journeyGuidance .journey-guidance__details,
+body.locale-rtl #journeyGuidance #journeyDirectionText,
+body.locale-rtl #journeyGuidance #journeyDirectionDistance {
+  direction:rtl;
+  text-align:center !important;
+}
+body.locale-rtl #journeyGuidance #journeyArrowSlot {
+  border-right:0 !important;
+  border-left:3px solid #59616a !important;
+}
+body.locale-rtl .leaflet-control,
+body.locale-rtl .leaflet-popup-content,
+body.locale-rtl .leaflet-tooltip {
+  direction:ltr;
+  text-align:left;
+}
+@media(max-width:760px) {
+  .site-header__title-row { align-items:center; }
+  .language-picker select { min-width:78px; }
+}
+
+
+/* Map overlay language picker, using a compact globe/translation symbol. */
+.map-language-control {
+  position:fixed;
+  z-index:1200;
+  top:16px;
+  right:16px;
+  display:flex !important;
+  align-items:center;
+  justify-content:center;
+  width:46px;
+  height:46px;
+  margin:0 !important;
+  padding:0 !important;
+  border:1px solid rgba(60,64,67,.24);
+  border-radius:12px;
+  background:#fff;
+  color:#344054;
+  box-shadow:0 2px 8px rgba(0,0,0,.20);
+  cursor:pointer;
+}
+.map-language-control:hover {
+  background:#f7f9fc;
+  box-shadow:0 3px 10px rgba(0,0,0,.24);
+}
+.map-language-control:focus-within {
+  outline:3px solid rgba(26,115,232,.35);
+  outline-offset:2px;
+}
+.map-language-control__icon {
+  display:block;
+  width:29px;
+  height:29px;
+  flex:0 0 29px;
+  pointer-events:none;
+}
+.map-language-control select {
+  position:absolute;
+  inset:0;
+  z-index:2;
+  width:100% !important;
+  height:100% !important;
+  min-height:0 !important;
+  margin:0 !important;
+  padding:0 !important;
+  border:0 !important;
+  border-radius:12px !important;
+  background:transparent !important;
+  color:transparent !important;
+  font-size:16px !important;
+  cursor:pointer;
+  opacity:0;
+}
+.map-language-control select option {
+  color:#202124;
+  background:#fff;
+}
+@media(max-width:760px) {
+  .map-language-control {
+    top:168px;
+    right:12px;
+    width:44px;
+    height:44px;
+  }
+  body.locale-rtl .map-language-control {
+    right:auto;
+    left:12px;
+  }
+}
+@media(min-width:761px) {
+  body.locale-rtl .map-language-control {
+    right:auto;
+    left:calc(var(--panel-width) + 16px);
+  }
+}
+body.locale-rtl .map-language-control {
+  direction:ltr;
+}
+
+
+/* Keep the locate and language actions side by side beneath the map key. */
+.leaflet-top.leaflet-right .map-action-controls {
+  display:flex;
+  flex-direction:row;
+  align-items:center;
+  justify-content:flex-end;
+  gap:8px;
+  margin:8px 14px 0 0;
+  clear:both;
+}
+.leaflet-top.leaflet-right .map-action-controls > .laar-recenter-control,
+.leaflet-top.leaflet-right .map-action-controls > .map-language-control {
+  position:relative !important;
+  inset:auto !important;
+  float:none !important;
+  margin:0 !important;
+  flex:0 0 52px !important;
+}
+.leaflet-top.leaflet-right .map-action-controls > .map-language-control {
+  width:52px;
+  height:52px;
+  border-radius:50%;
+}
+.leaflet-top.leaflet-right .map-action-controls > .map-language-control select {
+  border-radius:50% !important;
+}
+@media(max-width:760px) {
+  .leaflet-top.leaflet-right .map-action-controls {
+    margin:8px max(12px, env(safe-area-inset-right)) 0 0;
+    gap:7px;
+  }
+  .leaflet-top.leaflet-right .map-action-controls > .laar-recenter-control,
+  .leaflet-top.leaflet-right .map-action-controls > .map-language-control {
+    flex-basis:44px !important;
+    width:44px;
+    min-width:44px !important;
+    max-width:44px !important;
+    min-height:44px !important;
+    height:44px;
+  }
+}
+body.locale-rtl .leaflet-top.leaflet-right .map-action-controls {
+  margin-right:14px;
+  margin-left:0;
+}
+
+
+/* Final placement: paired map actions at the top-left of the map. */
+.leaflet-top.leaflet-left .map-action-controls {
+  display:flex !important;
+  flex-direction:row !important;
+  align-items:center;
+  gap:8px;
+  margin:10px 0 0 14px !important;
+  padding:0;
+  clear:both;
+}
+.leaflet-top.leaflet-left .map-action-controls .laar-recenter-control,
+.leaflet-top.leaflet-left .map-action-controls .map-language-control {
+  position:relative !important;
+  inset:auto !important;
+  float:none !important;
+  display:flex !important;
+  align-items:center;
+  justify-content:center;
+  box-sizing:border-box;
+  width:52px !important;
+  min-width:52px !important;
+  max-width:52px !important;
+  height:52px !important;
+  min-height:52px !important;
+  max-height:52px !important;
+  flex:0 0 52px !important;
+  margin:0 !important;
+  padding:0 !important;
+  border-radius:50% !important;
+}
+.leaflet-top.leaflet-left .map-action-controls .map-language-control select {
+  position:absolute !important;
+  inset:0 !important;
+  width:100% !important;
+  height:100% !important;
+  border-radius:50% !important;
+}
+@media(max-width:760px) {
+  .leaflet-top.leaflet-left .map-action-controls {
+    margin:8px 0 0 max(12px, env(safe-area-inset-left)) !important;
+    gap:7px;
+  }
+  .leaflet-top.leaflet-left .map-action-controls .laar-recenter-control,
+  .leaflet-top.leaflet-left .map-action-controls .map-language-control {
+    width:44px !important;
+    min-width:44px !important;
+    max-width:44px !important;
+    height:44px !important;
+    min-height:44px !important;
+    max-height:44px !important;
+    flex-basis:44px !important;
+  }
+}
+/* English layout uses the physical top-left corner regardless of prior RTL rules. */
+body:not(.locale-rtl) .leaflet-top.leaflet-left .map-action-controls {
+  direction:ltr;
+}
+
+
+.leaflet-top.leaflet-left .map-action-controls button.laar-recenter-control {
+  appearance:none !important;
+  -webkit-appearance:none !important;
+  background:#1a73e8 !important;
+  color:#fff !important;
+  border:0 !important;
+  border-radius:50% !important;
+  box-shadow:0 2px 6px rgba(32,33,36,.35),0 0 0 1px rgba(32,33,36,.18) !important;
+  cursor:pointer;
+}
+.leaflet-top.leaflet-left .map-action-controls button.laar-recenter-control svg {
+  display:block !important;
+  width:27px !important;
+  height:27px !important;
+}
+.leaflet-top.leaflet-left .map-action-controls button.laar-recenter-control:hover {
+  background:#1558b0 !important;
+}
