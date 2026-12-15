@@ -33,6 +33,287 @@ const LIVE_LOCATION_MAX_AGE = 60000;
 
 let liveJourneyStartPending = false;
 
+/*
+ * ROUTE DEMONSTRATION
+ * Moves a separate simulated marker along the calculated route. It temporarily
+ * supplies synthetic coordinates to the existing guidance renderer, while
+ * ignoring incoming GPS fixes. It never changes the route or requests location.
+ */
+let demoAnimationFrame = null;
+let demoRunning = false;
+let demoPaused = false;
+let demoPreviousLivePosition = null;
+let demoPreviousNavigationState = null;
+let demoMarker = null;
+let demoRouteSegments = [];
+let demoRouteLength = 0;
+let demoLastFrameTime = 0;
+const DEMO_SPEED_METRES_PER_SECOND = 40;
+
+let speedLimitControlElement = null;
+
+function updateSpeedLimitSign(point = livePosition?.point) {
+  if (!speedLimitControlElement) return;
+  // Use the active, topology-snapped road network so the sign follows the
+  // same road geometry used by routing rather than unsnapped source features.
+  if (!Array.isArray(point) || !Array.isArray(roads) || !roads.length) {
+    speedLimitControlElement.hidden = true;
+    return;
+  }
+
+  let nearestRoad = null;
+  let nearestOffset = Infinity;
+  for (const road of roads) {
+    if (!Array.isArray(road.pts) || road.pts.length < 2) continue;
+    const projection = nearest(point, road.pts);
+    if (Number.isFinite(projection.offset) && projection.offset < nearestOffset) {
+      nearestOffset = projection.offset;
+      nearestRoad = road;
+    }
+  }
+
+  const accuracy = Number(livePosition?.accuracy);
+  const maximumSnapDistance = Number.isFinite(accuracy) && accuracy > 0
+    ? Math.max(8, Math.min(accuracy, 20))
+    : 8;
+  const properties = nearestRoad?.properties || {};
+  const site = String(properties.site ?? "").trim().toUpperCase();
+  const speed = Number(properties.speed);
+  if (!nearestRoad || nearestOffset > maximumSnapDistance ||
+      !["D1", "D2"].includes(site) ||
+      properties.speed === undefined || properties.speed === null ||
+      String(properties.speed).trim() === "" ||
+      !Number.isFinite(speed) || speed <= 0) {
+    speedLimitControlElement.hidden = true;
+    return;
+  }
+
+  const displayedSpeed = String(Math.round(speed));
+  speedLimitControlElement.hidden = false;
+  speedLimitControlElement.textContent = displayedSpeed;
+  speedLimitControlElement.setAttribute(
+    "aria-label",
+    "Speed limit " + displayedSpeed + " kilometres per hour"
+  );
+  speedLimitControlElement.title = "Speed limit: " + displayedSpeed + " km/h";
+}
+
+function addSpeedLimitControl() {
+  if (!map || map._laarSpeedLimitControl) return;
+  const control = L.control({position: "bottomleft"});
+  control.onAdd = function () {
+    const sign = L.DomUtil.create("div", "laar-speed-limit-sign");
+    sign.hidden = true;
+    sign.setAttribute("role", "img");
+    sign.setAttribute("aria-label", "Speed limit");
+    speedLimitControlElement = sign;
+    L.DomEvent.disableClickPropagation(sign);
+    L.DomEvent.disableScrollPropagation(sign);
+    return sign;
+  };
+  control.addTo(map);
+  map._laarSpeedLimitControl = control;
+  updateSpeedLimitSign();
+}
+
+function isDeveloperTestMode() {
+  return new URLSearchParams(window.location.search).get("user") === "transpogroup";
+}
+
+function setDemoMarker(point, heading) {
+  const latlng = ll(point);
+  if (!demoMarker) {
+    demoMarker = L.marker(latlng, {
+      icon: L.divIcon({
+        className: "laar-live-heading-marker",
+        html: '<span class="laar-live-heading-rotator"><span class="laar-live-heading-arrow" aria-hidden="true"></span><span class="laar-live-heading-core" aria-hidden="true"></span></span>',
+        iconSize: [32, 42],
+        iconAnchor: [16, 22]
+      }),
+      zIndexOffset: 1100,
+      pane: "liveLocationPane",
+      keyboard: false
+    }).addTo(map);
+  } else {
+    demoMarker.setLatLng(latlng);
+  }
+  const element = demoMarker.getElement();
+  if (element && Number.isFinite(heading)) {
+    element.style.setProperty("--laar-live-heading", heading + "deg");
+  }
+}
+
+function clearDemoMarker() {
+  if (demoMarker && map) map.removeLayer(demoMarker);
+  demoMarker = null;
+}
+
+function demoPointAt(distanceAlongRoute) {
+  for (const segment of demoRouteSegments) {
+    if (distanceAlongRoute <= segment.end || segment === demoRouteSegments[demoRouteSegments.length - 1]) {
+      const fraction = segment.length > 0
+        ? Math.max(0, Math.min(1, (distanceAlongRoute - segment.start) / segment.length))
+        : 0;
+      return {
+        point: [
+          segment.a[0] + (segment.b[0] - segment.a[0]) * fraction,
+          segment.a[1] + (segment.b[1] - segment.a[1]) * fraction
+        ],
+        heading: bearingDegrees(
+          ll(segment.a)[0], ll(segment.a)[1],
+          ll(segment.b)[0], ll(segment.b)[1]
+        )
+      };
+    }
+  }
+  const last = demoRouteSegments[demoRouteSegments.length - 1];
+  return {point: last.b, heading: 0};
+}
+
+function stopDemoJourney(completed = false) {
+  if (!demoRunning) return;
+  demoRunning = false;
+  demoPaused = false;
+  if (demoAnimationFrame !== null) cancelAnimationFrame(demoAnimationFrame);
+  demoAnimationFrame = null;
+  clearDemoMarker();
+  livePosition = demoPreviousLivePosition;
+  if (demoPreviousNavigationState) {
+    journeyStartConfirmed = demoPreviousNavigationState.journeyStartConfirmed;
+    liveNavigationActive = demoPreviousNavigationState.liveNavigationActive;
+    liveCameraFollowEnabled = demoPreviousNavigationState.liveCameraFollowEnabled;
+  }
+  demoPreviousLivePosition = null;
+  demoPreviousNavigationState = null;
+  if ($("startDemoJourney")) $("startDemoJourney").hidden = false;
+  if ($("stopDemoJourney")) $("stopDemoJourney").hidden = true;
+  if ($("pauseDemoJourney")) { $("pauseDemoJourney").hidden = true; $("pauseDemoJourney").textContent = "Pause"; }
+  if ($("startLiveRoute")) $("startLiveRoute").disabled = false;
+  if ($("journeyStage")) $("journeyStage").textContent = completed ? "Demo complete" : "Live Routing";
+  if (!journeyStartConfirmed && $("journeyGuidance")) $("journeyGuidance").hidden = true;
+  if (livePosition && liveLocationMarker) {
+    liveLocationMarker.setLatLng([livePosition.latitude, livePosition.longitude]);
+  }
+  updateSpeedLimitSign();
+  updateJourneyGuidance();
+}
+
+function animateDemoJourney(timestamp) {
+  if (!demoRunning || demoPaused) return;
+  if (!demoLastFrameTime) demoLastFrameTime = timestamp;
+  const elapsedSeconds = Math.min(0.1, Math.max(0, (timestamp - demoLastFrameTime) / 1000));
+  demoLastFrameTime = timestamp;
+  demoDistanceTravelled = Math.min(
+    demoRouteLength,
+    demoDistanceTravelled + elapsedSeconds * DEMO_SPEED_METRES_PER_SECOND
+  );
+  const current = demoPointAt(demoDistanceTravelled);
+  const latlng = ll(current.point);
+  livePosition = {
+    latitude: latlng[0],
+    longitude: latlng[1],
+    accuracy: 0,
+    timestamp: Date.now(),
+    point: current.point
+  };
+  setDemoMarker(current.point, current.heading);
+  if (liveCameraFollowEnabled) {
+    map.setView(latlng, map.getZoom(), {animate: false});
+  }
+  updateSpeedLimitSign(current.point);
+  updateJourneyGuidance();
+
+  if (demoDistanceTravelled >= demoRouteLength) {
+    stopDemoJourney(true);
+    return;
+  }
+  demoAnimationFrame = requestAnimationFrame(animateDemoJourney);
+}
+
+let demoDistanceTravelled = 0;
+
+function startDemoJourney() {
+  if (!isDeveloperTestMode() || demoRunning) return;
+  const points = window.routeGuidancePlan?.points;
+  if (!routeLayer || !Array.isArray(points) || points.length < 2) {
+    locationStatus("Calculate a route with at least two route points before starting the demo.");
+    return;
+  }
+
+  demoRouteSegments = [];
+  demoRouteLength = 0;
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1], b = points[i];
+    const length = dist(a, b);
+    if (!Number.isFinite(length) || length <= 0) continue;
+    demoRouteSegments.push({
+      a, b, length,
+      start: demoRouteLength,
+      end: demoRouteLength + length
+    });
+    demoRouteLength += length;
+  }
+  if (!demoRouteSegments.length || demoRouteLength <= 0) {
+    locationStatus("The selected route does not contain a usable path to simulate.");
+    return;
+  }
+
+  demoPreviousLivePosition = livePosition;
+  demoPreviousNavigationState = {
+    journeyStartConfirmed,
+    liveNavigationActive,
+    liveCameraFollowEnabled
+  };
+  demoRunning = true;
+  demoPaused = false;
+  demoDistanceTravelled = 0;
+  demoLastFrameTime = 0;
+  journeyStartConfirmed = true;
+  liveNavigationActive = true;
+  liveCameraFollowEnabled = true;
+  if ($("startDemoJourney")) $("startDemoJourney").hidden = true;
+  if ($("stopDemoJourney")) $("stopDemoJourney").hidden = false;
+  if ($("pauseDemoJourney")) { $("pauseDemoJourney").hidden = false; $("pauseDemoJourney").textContent = "Pause"; }
+  if ($("startLiveRoute")) $("startLiveRoute").disabled = true;
+  if ($("journeyStage")) {
+    $("journeyStage").textContent = "SIMULATION · " + DEMO_SPEED_METRES_PER_SECOND + " m/s";
+  }
+  const first = demoPointAt(0);
+  const firstLatLng = ll(first.point);
+  livePosition = {
+    latitude: firstLatLng[0],
+    longitude: firstLatLng[1],
+    accuracy: 0,
+    timestamp: Date.now(),
+    point: first.point
+  };
+  setDemoMarker(first.point, first.heading);
+  map.setView(firstLatLng, LIVE_START_ZOOM, {animate: false});
+  updateSpeedLimitSign(first.point);
+  updateJourneyGuidance();
+  demoAnimationFrame = requestAnimationFrame(animateDemoJourney);
+}
+
+
+
+function toggleDemoPause() {
+  if (!demoRunning) return;
+  const button = $("pauseDemoJourney");
+  if (!demoPaused) {
+    demoPaused = true;
+    if (demoAnimationFrame !== null) cancelAnimationFrame(demoAnimationFrame);
+    demoAnimationFrame = null;
+    if (button) button.textContent = "Resume";
+    if ($("journeyStage")) $("journeyStage").textContent = "SIMULATION PAUSED · " + DEMO_SPEED_METRES_PER_SECOND + " m/s";
+  } else {
+    demoPaused = false;
+    demoLastFrameTime = 0;
+    if (button) button.textContent = "Pause";
+    if ($("journeyStage")) $("journeyStage").textContent = "SIMULATION · " + DEMO_SPEED_METRES_PER_SECOND + " m/s";
+    demoAnimationFrame = requestAnimationFrame(animateDemoJourney);
+  }
+}
+
 function locationStatus(_text) {
   // Location feedback is intentionally not rendered in the side menu.
 }
@@ -230,12 +511,14 @@ function removeLiveLocationLayers() {
 }
 
 function stopLiveLocation(showMessage = true) {
+  stopDemoJourney(false);
   locationWatchGeneration += 1;
   if (locationWatchId !== null) {
     navigator.geolocation.clearWatch(locationWatchId);
     locationWatchId = null;
   }
   livePosition = null;
+  updateSpeedLimitSign(null);
   liveNavigationActive = false;
   liveCameraFollowEnabled = false;
   journeyStartConfirmed = false;
@@ -338,27 +621,37 @@ function updateLiveMarkerHeading() {
   element.setAttribute("aria-label", "Live location, facing direction");
 }
 
-function updateJourneyGuidance() {
-  updateLiveMarkerHeading();
-  const hud = $("journeyGuidance");
-  if (!hud || !livePosition || !routeLayer) return;
-  const points = routeLayer.getLatLngs();
-  if (!Array.isArray(points) || points.length < 2) return;
-  let nearestIndex = 0, nearestDistance = Infinity;
-  points.forEach((point, index) => {
-    const d = map.distance([livePosition.latitude, livePosition.longitude], point);
-    if (d < nearestDistance) { nearestDistance = d; nearestIndex = index; }
-  });
-  const next = points[Math.min(nearestIndex + 1, points.length - 1)];
-  if (next) {
-    nextRouteBearing = bearingDegrees(
-      livePosition.latitude, livePosition.longitude, next.lat, next.lng
-    );
+function isInsideProjectBoundary(latitude, longitude) {
+  const data = window.siteBoundaryData;
+  if (!data) return Boolean(siteBounds?.contains?.([latitude, longitude]));
+
+  const pointInRing = ring => {
+    let inside = false;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const [xi, yi] = ring[i];
+      const [xj, yj] = ring[j];
+      const crosses = ((yi > latitude) !== (yj > latitude)) &&
+        (longitude < (xj - xi) * (latitude - yi) / (yj - yi) + xi);
+      if (crosses) inside = !inside;
+    }
+    return inside;
+  };
+  const pointInPolygon = polygon => {
+    if (!polygon?.length || !pointInRing(polygon[0])) return false;
+    return !polygon.slice(1).some(hole => pointInRing(hole));
+  };
+  const inspectGeometry = geometry => {
+    if (geometry?.type === "Polygon") return pointInPolygon(geometry.coordinates);
+    if (geometry?.type === "MultiPolygon") return geometry.coordinates.some(pointInPolygon);
+    if (geometry?.type === "GeometryCollection") return geometry.geometries.some(inspectGeometry);
+    return false;
+  };
+
+  if (data.type === "FeatureCollection") {
+    return data.features.some(feature => inspectGeometry(feature.geometry));
   }
-  // The marker represents direction of travel from GPS heading or
-  // recent movement, not the next route segment. Route bearing is guidance only.
-  updateLiveMarkerHeading();
-  hud.hidden = !journeyStartConfirmed;
+  if (data.type === "Feature") return inspectGeometry(data.geometry);
+  return inspectGeometry(data);
 }
 
 async function requestScreenWakeLock() {
@@ -427,6 +720,7 @@ function completePendingLiveJourneyStart() {
 }
 
 function stopLiveRoute() {
+  stopDemoJourney(false);
   liveJourneyStartPending = false;
   liveNavigationActive = false;
   liveCameraFollowEnabled = false;
@@ -536,7 +830,7 @@ function startLiveLocation(requestOrientationPermission = false) {
   try {
     locationWatchId = navigator.geolocation.watchPosition(
       position => {
-        if (generation !== locationWatchGeneration || $("startMode").value !== "live") return;
+        if (generation !== locationWatchGeneration || $("startMode").value !== "live" || demoRunning) return;
         const {latitude, longitude, accuracy} = position.coords;
         if (!Number.isFinite(latitude) || !Number.isFinite(longitude) ||
             !Number.isFinite(accuracy) || accuracy < 0) {
@@ -585,6 +879,7 @@ function startLiveLocation(requestOrientationPermission = false) {
           liveLocationMarker.setLatLng(latlng);
         }
         // No accuracy circle: keep the map clean and make the 2D position marker prominent.
+        updateSpeedLimitSign(livePosition.point);
         updateJourneyGuidance();
         followLiveLocation();
         locationStatus(journeyStartConfirmed ? "Journey started" : "");
@@ -676,6 +971,7 @@ function initialiseLocationControls() {
     if (!$(id)) throw new Error("index.html is missing element id='" + id + "'.");
   }
   addRecenterControl();
+  addSpeedLimitControl();
   map.on("dragstart", () => {
     if (liveNavigationActive) liveCameraFollowEnabled = false;
   });
@@ -929,3 +1225,16 @@ function prepareRoutingStart() {
     }]
   };
 }
+
+
+// Keep the route card available for either real guidance or a route simulation.
+document.addEventListener("laar-route-state-change", () => {
+  const controls = $("journeyControls");
+  if (controls) controls.hidden = !isDeveloperTestMode() || !window.laarRouteAvailable;
+  if (!window.laarRouteAvailable) stopDemoJourney(false);
+});
+document.addEventListener("DOMContentLoaded", () => {
+  $("startDemoJourney")?.addEventListener("click", startDemoJourney);
+  $("stopDemoJourney")?.addEventListener("click", () => stopDemoJourney(false));
+  $("pauseDemoJourney")?.addEventListener("click", toggleDemoPause);
+});

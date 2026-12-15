@@ -154,8 +154,15 @@ function roadField(properties, field) {
 }
 
 function isRoundaboutLink(properties) {
-  const name = roadField(properties, "name");
-  return /\broundabout\b/i.test(name) || /\br[\s_-]*\d+\b/i.test(name);
+  // The Roads layer identifies roundabout links through its Name field.
+  // Match the field name case-insensitively and ignore surrounding whitespace.
+  const nameField = Object.keys(properties || {}).find(
+    key => key.trim().toLowerCase() === "name"
+  );
+  const name = nameField === undefined
+    ? ""
+    : String(properties[nameField] ?? "").trim();
+  return /^roundabout(?:\b|\s|$)/i.test(name);
 }
 
 function roadAccess(properties, vehicle = vehicleMode) {
@@ -398,6 +405,7 @@ const status = _text => {
 
 let map;
 let siteBounds;
+window.siteBoundaryData = null;
 
 let routeLayer = null;
 let routeOutlineLayer = null;
@@ -1561,6 +1569,7 @@ function loadDestinationFromUrl() {
 /* ROUTE SUMMARY */
 
 function calculate(collapseMobilePanelOnSuccess = false, fitMapToNewRoute = false) {
+  window.routeGuidancePlan = null;
   window.laarRouteAvailable = false;
   document.dispatchEvent(new CustomEvent("laar-route-state-change"));
   clearRoute();
@@ -1715,6 +1724,660 @@ function calculate(collapseMobilePanelOnSuccess = false, fitMapToNewRoute = fals
     }
 
     edges.reverse();
+
+    // Build turn guidance from route graph edges. A junction is a route node
+    // with at least three distinct connected neighbours.
+    const routeGuidancePoints = [];
+    const routeGuidanceJunctions = [];
+    const routeRoundabouts = [];
+    const turnDiagnosticEvents = [];
+    const turnDiagnosticCounts = {
+      transitionsChecked: 0, degreeJunctions: 0, roadLinkTransitions: 0,
+      skippedTopology: 0, skippedSameRoad: 0, skippedRoundabout: 0,
+      missingGeometry: 0, added: 0
+    };
+    let routeDistanceMetres = 0;
+    const projectedBearing = (a, b) =>
+      (Math.atan2(b[0] - a[0], b[1] - a[1]) * 180 / Math.PI + 360) % 360;
+    const turnDifference = angle => ((angle + 540) % 360) - 180;
+
+    // Supply enough continuous route geometry on both sides of each turn
+    // for the HUD's 56.6 m source clipping radius. Route graph edges can be
+    // short because they are split at topology nodes, so walk across adjacent
+    // directed route edges instead of drawing only the immediate edge.
+    const ROUTE_IMAGE_EXTENT_METRES = 40 * Math.SQRT2 + 10;
+    const collectRouteSide = (edgeIndex, direction, maxDistance) => {
+      const collected = [];
+      let travelled = 0;
+      for (let index = edgeIndex;
+           index >= 0 && index < edges.length;
+           index += direction) {
+        const routeEdge = edges[index];
+        if (isRoundaboutRouteEdge(routeEdge)) break;
+        if (routeEdge.topologyConnection ||
+            !Array.isArray(routeEdge.pts) || routeEdge.pts.length < 2) continue;
+        const points = direction < 0
+          ? routeEdge.pts.slice().reverse()
+          : routeEdge.pts;
+        for (const point of points) {
+          const previous = collected[collected.length - 1];
+          if (!previous) {
+            collected.push(point);
+            continue;
+          }
+          const segmentLength = dist(previous, point);
+          if (segmentLength <= 0.000001) continue;
+          if (travelled + segmentLength >= maxDistance) {
+            const fraction = (maxDistance - travelled) / segmentLength;
+            collected.push([
+              previous[0] + (point[0] - previous[0]) * fraction,
+              previous[1] + (point[1] - previous[1]) * fraction
+            ]);
+            return direction < 0 ? collected.reverse() : collected;
+          }
+          collected.push(point);
+          travelled += segmentLength;
+        }
+      }
+      return direction < 0 ? collected.reverse() : collected;
+    };
+
+    // Sample a stable local tangent over a short physical distance instead
+    // of trusting a single digitised segment at the junction.
+    const pointAlongEdge = (points, edgeLength, distanceMetres, fromEnd) => {
+      if (!Array.isArray(points) || points.length < 2) return null;
+      const lengths = [];
+      let total = 0;
+      for (let i = 1; i < points.length; i++) {
+        const length = Math.hypot(
+          points[i][0] - points[i - 1][0],
+          points[i][1] - points[i - 1][1]
+        );
+        lengths.push(length);
+        total += length;
+      }
+      if (!total) return null;
+      const fraction = Number.isFinite(edgeLength) && edgeLength > 0
+        ? Math.min(1, distanceMetres / edgeLength) : 1;
+      let remaining = total * fraction;
+      const indices = fromEnd
+        ? lengths.map((_, i) => lengths.length - 1 - i)
+        : lengths.map((_, i) => i);
+      for (const index of indices) {
+        const length = lengths[index];
+        if (!length) continue;
+        if (remaining <= length) {
+          const a = fromEnd ? points[index + 1] : points[index];
+          const b = fromEnd ? points[index] : points[index + 1];
+          const t = remaining / length;
+          return [
+            a[0] + (b[0] - a[0]) * t,
+            a[1] + (b[1] - a[1]) * t
+          ];
+        }
+        remaining -= length;
+      }
+      return fromEnd ? points[0] : points[points.length - 1];
+    };
+
+    // Identify roundabout route edges from both the parsed Roads-layer flag
+    // and the original network link Name carried on the directed edge.
+    const isRoundaboutRouteEdge = edge => {
+      const road = roadById.get(edge.roadId);
+      return Boolean(road?.roundabout) ||
+        /roundabout/i.test(String(edge.name || road?.name || ""));
+    };
+    let prefixMetres = 0;
+    let activeRoundabout = null;
+    for (let i = 0; i < edges.length; i++) {
+      const edge = edges[i];
+      const road = roadById.get(edge.roadId);
+      if (isRoundaboutRouteEdge(edge)) {
+        // A route can pass directly from one roundabout component to another
+        // through zero-length topology connectors. Start a fresh traversal
+        // when this edge belongs to a different Roads-layer ring component.
+        if (activeRoundabout) {
+          const activeRingIds = new Set(
+            (activeRoundabout.networkRingLinks || []).map(link => String(link.roadId))
+          );
+          if (activeRingIds.size && !activeRingIds.has(String(edge.roadId))) {
+            activeRoundabout.endMetres = prefixMetres;
+            activeRoundabout = null;
+          }
+        }
+        if (!activeRoundabout) {
+          let entryPoints = [];
+          for (let j = i - 1; j >= 0; j--) {
+            if (!isRoundaboutRouteEdge(edges[j]) && edges[j].pts?.length >= 2) {
+              entryPoints = edges[j].pts;
+              break;
+            }
+          }
+          const entryEdge = [...edges.slice(0, i)].reverse().find(candidate =>
+            !isRoundaboutRouteEdge(candidate) && !candidate.topologyConnection && candidate.pts?.length >= 2
+          );
+          // Restrict the Roads-layer ring geometry to the connected component
+          // containing this route's roundabout edge. The Roads layer can contain
+          // many unrelated roundabouts, so using every matching feature distorts
+          // the scale and produces scattered fragments in the HUD.
+          const roundaboutNetworkRoads = allRoadCandidates
+            .filter(candidate => isRoundaboutLink(candidate.properties) &&
+              Array.isArray(candidate.pts) && candidate.pts.length >= 2)
+            .map(candidate => ({
+              candidate,
+              link: prebuiltRoutingLinks.get(candidate.sourceFeatureIndex + ":" + candidate.sourcePartIndex)
+            }))
+            .filter(item => item.link);
+          const routeSeed = roundaboutNetworkRoads.find(item =>
+            String(item.candidate.id) === String(edge.roadId)
+          );
+          const connectedRingRoads = [];
+          const roundaboutNodeIds = new Set();
+          if (routeSeed) {
+            const pending = [routeSeed];
+            const visited = new Set();
+            while (pending.length) {
+              const item = pending.pop();
+              const id = String(item.candidate.id);
+              if (visited.has(id)) continue;
+              visited.add(id);
+              connectedRingRoads.push(item);
+              const endpoints = [item.link.startNode, item.link.endNode]
+                .filter(node => node != null);
+              // Include topology cut nodes: connecting arms can meet the
+              // roundabout along the interior of a ring feature, not only at
+              // that feature's two endpoints.
+              const ringNodes = [
+                ...endpoints,
+                ...(item.link.cuts || []).map(cut => cut?.node).filter(node => node != null)
+              ];
+              for (const node of ringNodes) roundaboutNodeIds.add(node);
+              for (const other of roundaboutNetworkRoads) {
+                if (visited.has(String(other.candidate.id))) continue;
+                if (endpoints.includes(other.link.startNode) ||
+                    endpoints.includes(other.link.endNode)) {
+                  pending.push(other);
+                }
+              }
+            }
+          }
+          const networkRingLinks = connectedRingRoads.map(({candidate}) => {
+            const routed = roads.find(road => road.id === candidate.id);
+            return {
+              roadId: candidate.id,
+              name: candidate.properties?.Name || candidate.properties?.name || candidate.id,
+              length: routed?.length || 0,
+              properties: candidate.properties || routed?.properties || {},
+              pts: candidate.pts
+            };
+          });
+          const networkArms = [];
+          for (const candidate of allRoadCandidates) {
+            if (isRoundaboutLink(candidate.properties) ||
+                !Array.isArray(candidate.pts) || candidate.pts.length < 2) continue;
+            const link = prebuiltRoutingLinks.get(candidate.sourceFeatureIndex + ":" + candidate.sourcePartIndex);
+            if (!link) continue;
+            const armNodes = [
+              link.startNode, link.endNode,
+              ...(link.cuts || []).map(cut => cut?.node)
+            ].filter(node => node != null);
+            if (!armNodes.some(node => roundaboutNodeIds.has(node))) continue;
+            networkArms.push({
+              roadId: candidate.id,
+              name: candidate.properties?.Name || candidate.properties?.name || candidate.id,
+              length: 0,
+              properties: candidate.properties || {},
+              pts: candidate.pts
+            });
+          }
+          activeRoundabout = {
+            name: edge.name || road?.name || "Roundabout",
+            metres: prefixMetres,
+            length: 0,
+            entryPoints,
+            entryName: entryEdge?.name || road?.name || "Unknown approach link",
+            entryLength: entryEdge?.length || 0,
+            ringLinks: [],
+            networkRingLinks,
+            networkArms,
+            exitPoints: [],
+            exitName: "",
+            exitLength: 0,
+            points: []
+          };
+          routeRoundabouts.push(activeRoundabout);
+        }
+        if (!edge.topologyConnection && edge.pts?.length >= 2) {
+          activeRoundabout.length += edge.length || 0;
+          activeRoundabout.ringLinks.push({
+            name: edge.name || road?.name || "Unnamed roundabout link",
+            roadId: edge.roadId,
+            length: edge.length || 0,
+            pointCount: edge.pts.length,
+            pts: edge.pts
+          });
+          for (const point of edge.pts) {
+            const last = activeRoundabout.points[activeRoundabout.points.length - 1];
+            if (!last || dist(last, point) > 0.000001) activeRoundabout.points.push(point);
+          }
+        }
+      } else if (activeRoundabout && !edge.topologyConnection) {
+        // Keep topology connectors inside the current roundabout traversal.
+        // A real non-roundabout road edge marks the exact exit boundary.
+        activeRoundabout.endMetres = prefixMetres;
+        if (edge.pts?.length >= 2) {
+          activeRoundabout.exitPoints = edge.pts;
+          activeRoundabout.exitName = edge.name || road?.name || "Unknown exit link";
+          activeRoundabout.exitLength = edge.length || 0;
+        }
+        activeRoundabout = null;
+      }
+      prefixMetres += edge.length || 0;
+    }
+    // A route may terminate while still on a roundabout.
+    if (activeRoundabout && !Number.isFinite(activeRoundabout.endMetres)) {
+      activeRoundabout.endMetres = prefixMetres;
+    }
+
+    for (let i = 0; i < edges.length; i++) {
+      const edge = edges[i];
+      for (const point of edge.pts || []) {
+        if (!routeGuidancePoints.length ||
+            dist(routeGuidancePoints[routeGuidancePoints.length - 1], point) > 0.000001) {
+          routeGuidancePoints.push(point);
+        }
+      }
+
+      if (i < edges.length - 1) {
+        const nodeId = edge.to;
+        const neighbours = new Set();
+        for (const [from, connected] of adjacency) {
+          for (const candidate of connected) {
+            if (from === nodeId) neighbours.add(candidate.to);
+            if (candidate.to === nodeId) neighbours.add(from);
+          }
+        }
+
+        const outgoingEdge = edges[i + 1];
+        turnDiagnosticCounts.transitionsChecked++;
+        const incomingRoundabout = isRoundaboutRouteEdge(edge);
+        const outgoingRoundabout = isRoundaboutRouteEdge(outgoingEdge);
+        const isRoadLinkTransition =
+          !edge.topologyConnection &&
+          !outgoingEdge.topologyConnection &&
+          edge.roadId !== outgoingEdge.roadId &&
+          !incomingRoundabout && !outgoingRoundabout;
+        const hasJunctionDegree = neighbours.size >= 3;
+        if (hasJunctionDegree) turnDiagnosticCounts.degreeJunctions++;
+        if (isRoadLinkTransition) turnDiagnosticCounts.roadLinkTransitions++;
+
+        let skipReason = "";
+        if (edge.topologyConnection || outgoingEdge.topologyConnection) {
+          turnDiagnosticCounts.skippedTopology++;
+          skipReason = "topology-connection";
+        } else if (incomingRoundabout || outgoingRoundabout) {
+          turnDiagnosticCounts.skippedRoundabout++;
+          skipReason = "roundabout-transition";
+        }
+
+        // Count all route transitions, including those excluded from ordinary
+        // turn guidance, so a missing turn can be traced to a concrete reason.
+        const incomingEdgePoints = edge.pts || [];
+        const outgoingEdgePoints = outgoingEdge.pts || [];
+        const incomingPoints = collectRouteSide(i, -1, ROUTE_IMAGE_EXTENT_METRES);
+        const outgoingPoints = collectRouteSide(i + 1, 1, ROUTE_IMAGE_EXTENT_METRES);
+        const event = {
+          metres: Number(routeDistanceMetres + (edge.length || 0)),
+          node: String(edge.to),
+          incomingRoad: String(edge.name || roadById.get(edge.roadId)?.name || "unnamed"),
+          outgoingRoad: String(outgoingEdge.name || roadById.get(outgoingEdge.roadId)?.name || "unnamed"),
+          incomingRoadId: edge.roadId,
+          outgoingRoadId: outgoingEdge.roadId,
+          neighbourCount: neighbours.size,
+          incomingPointCount: incomingEdgePoints.length,
+          outgoingPointCount: outgoingEdgePoints.length,
+          topology: Boolean(edge.topologyConnection || outgoingEdge.topologyConnection),
+          roundabout: incomingRoundabout || outgoingRoundabout,
+          result: "skipped",
+          reason: skipReason || "not-a-road-link-transition"
+        };
+        const incomingRoad = roadById.get(edge.roadId);
+        const outgoingRoad = roadById.get(outgoingEdge.roadId);
+        const incomingRoadName = String(incomingRoad?.name || edge.name || "").trim();
+        const outgoingRoadName = String(outgoingRoad?.name || outgoingEdge.name || "").trim();
+        const incomingIsOnRamp = /^on[\s-]*ramp$/i.test(incomingRoadName);
+        const outgoingIsOffRamp = /^off[\s-]*ramp$/i.test(outgoingRoadName);
+        const incomingIsMajorRoad = incomingRoad?.type === "major" && !/ramp/i.test(incomingRoadName);
+        const outgoingIsMajorRoad = outgoingRoad?.type === "major" && !/ramp/i.test(outgoingRoadName);
+        const isExitRampTransition = incomingIsMajorRoad && outgoingIsOffRamp;
+        const isMergeRampTransition = incomingIsOnRamp && outgoingIsMajorRoad;
+
+        if (!skipReason && (hasJunctionDegree || isExitRampTransition || isMergeRampTransition)) {
+          if (incomingEdgePoints.length >= 2 && outgoingEdgePoints.length >= 2 &&
+              incomingPoints.length >= 2 && outgoingPoints.length >= 2) {
+            // Use a 25 m tangent on each side so gradual bends spanning
+            // several GIS segments are classified over roughly 50 m.
+            const JUNCTION_TANGENT_METRES = 25;
+            const incomingTangent = pointAlongEdge(
+              incomingEdgePoints, edge.length, JUNCTION_TANGENT_METRES, true
+            );
+            const outgoingTangent = pointAlongEdge(
+              outgoingEdgePoints, outgoingEdge.length, JUNCTION_TANGENT_METRES, false
+            );
+            const incomingBearing = projectedBearing(
+              incomingTangent || incomingEdgePoints[incomingEdgePoints.length - 2],
+              incomingEdgePoints[incomingEdgePoints.length - 1]
+            );
+            const outgoingBearing = projectedBearing(
+              outgoingEdgePoints[0],
+              outgoingTangent || outgoingEdgePoints[1]
+            );
+            const delta = turnDifference(outgoingBearing - incomingBearing);
+            const magnitude = Math.abs(delta);
+            let instruction = magnitude >= 150
+              ? "uturn"
+              : magnitude <= 35
+                ? "straight"
+                : delta < 0 ? "left" : "right";
+
+            // Use ramp wording only for the exact incoming-to-outgoing transition.
+            if (isExitRampTransition) {
+              instruction = "exit-right";
+            } else if (isMergeRampTransition) {
+              instruction = "merge-left";
+            }
+            const junctionPoint = nodes.get(edge.to) || incomingPoints[incomingPoints.length - 1];
+            const junctionRoads = allRoadCandidates
+              .filter(candidate => Array.isArray(candidate.pts) && candidate.pts.length >= 2)
+              .filter(candidate => {
+                const nearby = nearest(junctionPoint, candidate.pts);
+                return Number.isFinite(nearby.offset) && nearby.offset <= 40 * Math.SQRT2;
+              })
+              .map(candidate => {
+                const measures = [0];
+                for (let pointIndex = 1; pointIndex < candidate.pts.length; pointIndex++) {
+                  measures.push(measures[measures.length - 1] +
+                    dist(candidate.pts[pointIndex - 1], candidate.pts[pointIndex]));
+                }
+                const geometryRoad = {pts: candidate.pts, ms: measures};
+                const closest = nearest(junctionPoint, candidate.pts);
+                const start = Math.max(0, closest.m - 40 * Math.SQRT2);
+                const end = Math.min(measures[measures.length - 1], closest.m + 40 * Math.SQRT2);
+                return {
+                  roadId: candidate.id,
+                  name: candidate.properties?.Name || candidate.properties?.name || candidate.id,
+                  properties: candidate.properties || {},
+                  pts: section(geometryRoad, start, end)
+                };
+              })
+              .filter(road => road.pts.length >= 2);
+            routeGuidanceJunctions.push({
+              metres: event.metres, instruction,
+              incomingRoadId: edge.roadId,
+              outgoingRoadId: outgoingEdge.roadId,
+              incomingPoints,
+              outgoingPoints,
+              roads: junctionRoads,
+              turnDegrees: Math.round(delta),
+              incomingBearing: Math.round(incomingBearing),
+              outgoingBearing: Math.round(outgoingBearing)
+            });
+            turnDiagnosticCounts.added++;
+            event.result = "added";
+            event.reason = instruction;
+            event.turnDegrees = Math.round(delta);
+            event.incomingBearing = Math.round(incomingBearing);
+            event.outgoingBearing = Math.round(outgoingBearing);
+          } else {
+            turnDiagnosticCounts.missingGeometry++;
+            event.reason = "insufficient-edge-geometry";
+          }
+        }
+        turnDiagnosticEvents.push(event);
+      }
+      routeDistanceMetres += edge.length || 0;
+    }
+
+    // Build continuous directed route LineStrings between roundabouts.
+    // Road-link boundaries are not guidance events: bends are measured across
+    // them so a curve spanning N13 -> N14 is detected as one manoeuvre.
+    const bendCandidates = [];
+    let bendChunk = [];
+    let bendChunkRouteMeasures = [];
+    let bendChunkOffset = 0;
+    const flushBendChunk = () => {
+      if (bendChunk.length < 3) {
+        bendChunk = [];
+        bendChunkRouteMeasures = [];
+        return;
+      }
+      const measures = [0];
+      for (let i = 1; i < bendChunk.length; i++) {
+        measures.push(measures[i - 1] + dist(bendChunk[i - 1], bendChunk[i]));
+      }
+      const geometryLength = measures[measures.length - 1];
+      if (geometryLength >= 30) {
+        const geometry = {pts: bendChunk, ms: measures};
+        const routeMetresAt = position => {
+          let index = 1;
+          while (index < measures.length && measures[index] < position) index++;
+          if (index >= measures.length) return bendChunkRouteMeasures.at(-1);
+          const span = measures[index] - measures[index - 1];
+          const fraction = span ? (position - measures[index - 1]) / span : 0;
+          return bendChunkRouteMeasures[index - 1] +
+            fraction * (bendChunkRouteMeasures[index] - bendChunkRouteMeasures[index - 1]);
+        };
+        // Measure cumulative heading change across a 50 m rolling window.
+        // Sampling every 5 m keeps the analysis independent of the spacing of
+        // source shape points; interpolation follows the actual source segments.
+        const BEND_WINDOW_METRES = 50;
+        const BEND_SAMPLE_METRES = 5;
+        const BEND_MIN_HEADING_CHANGE = 20;
+        const BEND_MAX_GAP_METRES = 10;
+        const halfWindow = BEND_WINDOW_METRES / 2;
+        const bendSamples = [];
+        for (let position = halfWindow; position <= geometryLength - halfWindow;
+             position += BEND_SAMPLE_METRES) {
+          const before = at(geometry, position - halfWindow);
+          const after = at(geometry, position + halfWindow);
+          const incomingBearing = projectedBearing(before, at(geometry, position));
+          const outgoingBearing = projectedBearing(at(geometry, position), after);
+          const delta = turnDifference(outgoingBearing - incomingBearing);
+          const magnitude = Math.abs(delta);
+          if (magnitude < BEND_MIN_HEADING_CHANGE) continue;
+          bendSamples.push({
+            position, magnitude, delta,
+            direction: delta < 0 ? "left" : "right",
+            instruction: magnitude >= 150 ? "uturn" : delta < 0 ? "left" : "right",
+            incomingBearing, outgoingBearing
+          });
+        }
+
+        // Group adjacent samples only when they describe the same direction.
+        // A left-to-right (or right-to-left) change always starts a new bend.
+        const localDetections = [];
+        let bendRun = [];
+        const flushBendRun = () => {
+          if (!bendRun.length) return;
+          const strongest = bendRun.reduce((best, sample) =>
+            sample.magnitude > best.magnitude ? sample : best
+          );
+          localDetections.push(strongest);
+          bendRun = [];
+        };
+        for (const sample of bendSamples) {
+          const previous = bendRun[bendRun.length - 1];
+          if (previous && (
+            sample.direction !== previous.direction ||
+            sample.position - previous.position > BEND_MAX_GAP_METRES
+          )) flushBendRun();
+          bendRun.push(sample);
+        }
+        flushBendRun();
+        for (const detection of localDetections) {
+          const metres = routeMetresAt(detection.position);
+          // A genuine left/right junction instruction takes precedence over
+          // a nearby bend sample. A straight junction must not suppress a
+          // detected curve: the longer bend window may reveal curvature that
+          // the junction's local geometry classification did not capture.
+          if (routeGuidanceJunctions.some(junction =>
+            junction.instruction !== "straight" &&
+            Math.abs(junction.metres - metres) < 20
+          )) continue;
+          // The bend detector already has the complete, continuous directed
+          // route chunk on both sides of this exact interpolated event point.
+          // Use those arrays directly: remapping a chunk measure back to graph
+          // edge lengths can shift the split when edge and geometry lengths
+          // differ, truncating one side of the blue route overlay.
+          const routeIncomingPoints = section(geometry, 0, detection.position);
+          const routeOutgoingPoints = section(geometry, detection.position, geometryLength);
+          if (routeIncomingPoints.length < 2 || routeOutgoingPoints.length < 2) continue;
+          const bendPoint = routeIncomingPoints[routeIncomingPoints.length - 1];
+          const bendRoads = allRoadCandidates
+            .filter(candidate => Array.isArray(candidate.pts) && candidate.pts.length >= 2)
+            .filter(candidate => {
+              const nearby = nearest(bendPoint, candidate.pts);
+              return Number.isFinite(nearby.offset) && nearby.offset <= 40 * Math.SQRT2;
+            })
+            .map(candidate => ({
+              roadId: candidate.id,
+              name: candidate.properties?.Name || candidate.properties?.name || candidate.id,
+              properties: candidate.properties || {},
+              pts: candidate.pts
+            }));
+          if (bendRoads.length) bendCandidates.push({
+            metres,
+            instruction: detection.instruction,
+            incomingRoadId: null,
+            outgoingRoadId: null,
+            incomingPoints: routeIncomingPoints,
+            outgoingPoints: routeOutgoingPoints,
+            roads: bendRoads,
+            turnDegrees: Math.round(detection.delta),
+            incomingBearing: Math.round(detection.incomingBearing),
+            outgoingBearing: Math.round(detection.outgoingBearing),
+            bend: true
+          });
+        }
+      }
+      bendChunk = [];
+      bendChunkRouteMeasures = [];
+    };
+
+    let routeOffsetForBends = 0;
+    for (const edge of edges) {
+      if (isRoundaboutRouteEdge(edge)) {
+        flushBendChunk();
+        routeOffsetForBends += edge.length || 0;
+        continue;
+      }
+      if (edge.topologyConnection || !Array.isArray(edge.pts) || edge.pts.length < 2) {
+        routeOffsetForBends += edge.length || 0;
+        continue;
+      }
+      const edgeMeasures = [0];
+      for (let i = 1; i < edge.pts.length; i++) {
+        edgeMeasures.push(edgeMeasures[i - 1] + dist(edge.pts[i - 1], edge.pts[i]));
+      }
+      const edgeGeometryLength = edgeMeasures.at(-1);
+      for (let i = 0; i < edge.pts.length; i++) {
+        const point = edge.pts[i];
+        const previous = bendChunk[bendChunk.length - 1];
+        if (previous && dist(previous, point) <= 0.000001) continue;
+        bendChunk.push(point);
+        bendChunkRouteMeasures.push(routeOffsetForBends +
+          (edge.length || edgeGeometryLength) * edgeMeasures[i] / edgeGeometryLength);
+      }
+      routeOffsetForBends += edge.length || 0;
+    }
+    flushBendChunk();
+
+    // The rolling-window detector has already grouped samples into bend
+    // runs. Do not merge nearby runs here: opposite-direction bends can form
+    // an S-curve and must remain separate guidance events.
+    const consolidatedBends = bendCandidates
+      .slice()
+      .sort((a, b) => a.metres - b.metres);
+
+    // When a straight junction event coincides with a detected bend, retain
+    // the bend instruction rather than presenting a misleading Straight
+    // immediately before the correct curve guidance.
+    for (let index = routeGuidanceJunctions.length - 1; index >= 0; index--) {
+      const junction = routeGuidanceJunctions[index];
+      if (junction.instruction === "straight" &&
+          consolidatedBends.some(bend => Math.abs(bend.metres - junction.metres) < 20)) {
+        routeGuidanceJunctions.splice(index, 1);
+      }
+    }
+    routeGuidanceJunctions.push(...consolidatedBends);
+    routeGuidanceJunctions.sort((a, b) => a.metres - b.metres);
+
+    // Build endpoint guidance from Roads-layer geometry for the final link.
+    let terminalGuidance = null;
+    const finalEdge = edges[edges.length - 1];
+    if (finalEdge && Array.isArray(finalEdge.pts) && finalEdge.pts.length >= 2) {
+      const terminalNode = String(finalEdge.to);
+      const terminalRoads = [];
+      for (const candidate of allRoadCandidates) {
+        const topologyLink = prebuiltRoutingLinks.get(
+          candidate.sourceFeatureIndex + ":" + candidate.sourcePartIndex
+        );
+        if (!topologyLink || !Array.isArray(topologyLink.cuts) ||
+            !Array.isArray(candidate.pts) || candidate.pts.length < 2) continue;
+        const cuts = topologyLink.cuts.filter(cut => cut?.node != null)
+          .slice().sort((a, b) => a.m - b.m);
+        for (let cutIndex = 0; cutIndex < cuts.length; cutIndex++) {
+          if (String(cuts[cutIndex].node) !== terminalNode) continue;
+          const measures = [0];
+          for (let pointIndex = 1; pointIndex < candidate.pts.length; pointIndex++) {
+            const a = candidate.pts[pointIndex - 1];
+            const b = candidate.pts[pointIndex];
+            measures.push(measures[measures.length - 1] + Math.hypot(b[0] - a[0], b[1] - a[1]));
+          }
+          const geometryRoad = {pts: candidate.pts, ms: measures};
+          const startM = cutIndex > 0 ? cuts[cutIndex - 1].m : 0;
+          const endM = cutIndex < cuts.length - 1 ? cuts[cutIndex + 1].m : measures[measures.length - 1];
+          const startClamped = Math.max(0, Math.min(startM, measures[measures.length - 1]));
+          const endClamped = Math.max(startClamped, Math.min(endM, measures[measures.length - 1]));
+          const points = section(geometryRoad, startClamped, endClamped);
+          if (points.length >= 2) terminalRoads.push({
+            roadId: candidate.id,
+            name: candidate.properties?.Name || candidate.properties?.name || candidate.id,
+            properties: candidate.properties || {},
+            pts: points
+          });
+        }
+      }
+      terminalGuidance = {
+        metres: routeDistanceMetres,
+        instruction: "finish",
+        incomingPoints: finalEdge.pts,
+        outgoingPoints: [],
+        roads: terminalRoads
+      };
+    }
+
+    if (routeGuidancePoints.length >= 2) {
+      window.routeGuidancePlan = {
+        points: routeGuidancePoints,
+        junctions: routeGuidanceJunctions,
+        terminal: terminalGuidance,
+        roundabouts: routeRoundabouts,
+        routeEdgeCount: edges.length,
+        roundaboutLinkCount: edges.filter(isRoundaboutRouteEdge).length,
+        diagnostics: {
+          builtAt: new Date().toISOString(),
+          routeDistanceMetres,
+          routePointCount: routeGuidancePoints.length,
+          routeEdgeCount: edges.length,
+          junctionCount: routeGuidanceJunctions.length,
+          roundaboutCount: routeRoundabouts.length,
+          roundaboutLinkCount: edges.filter(isRoundaboutRouteEdge).length,
+          turnCounts: turnDiagnosticCounts,
+          transitions: turnDiagnosticEvents
+        }
+      };
+    }
 
     const networkMetres = edges.reduce(
       (sum, edge) => sum + edge.length, 0
@@ -1994,6 +2657,7 @@ async function init() {
       load("data/gates.geojson", true)
     ]);
 
+    window.siteBoundaryData = boundary;
     const visibleGeometryStartedAt = performance.now();
     loadDestinationAreas(areas);
 
